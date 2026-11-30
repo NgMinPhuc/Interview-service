@@ -1,0 +1,15 @@
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/NgMinPhuc/Interview-service/gen/proto
+plugins:
+  - remote: buf.build/protocolbuffers/go:v1.36.12
+    out: gen/proto
+    opt:
+      - paths=source_relative
+  - remote: buf.build/grpc/go:v1.5.1
+    out: gen/proto
+    opt:
+      - paths=source_relative

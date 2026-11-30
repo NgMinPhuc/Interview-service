@@ -1,0 +1,182 @@
+syntax = "proto3";
+
+package interview;
+
+import "common/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/NgMinPhuc/Interview-proto/gen/go/interview;interviewpb";
+option java_multiple_files = true;
+option java_package = "com.ngminphuc.interview.proto.interview";
+
+// SessionStatus indicates whether an interview session is in progress or finished.
+enum SessionStatus {
+  SESSION_STATUS_UNSPECIFIED = 0;
+  SESSION_STATUS_ACTIVE = 1;
+  SESSION_STATUS_COMPLETED = 2;
+}
+
+// QuestionPrompt represents a grounded interview question presented to the candidate.
+message QuestionPrompt {
+  string question_id = 1;
+  int32 turn_index = 2;
+  string skill_id = 3;
+  string skill_name = 4;
+  string question_text = 5;
+  common.PolicyAction policy_action = 6;
+  repeated common.ChunkRef sources = 7;
+  string card_id = 8;
+}
+
+// TurnGrading captures the evidence-grounded grading result for a single candidate answer turn.
+message TurnGrading {
+  int32 turn_index = 1;
+  string skill_id = 2;
+  repeated common.NuggetEvidence nuggets = 3;
+  repeated common.ChunkRef retrieved_sources = 4;
+  common.SkillScore updated_score = 5;
+  reserved 6;
+  reserved "feedback_summary";
+  common.GuardVerdict guard_verdict = 7;
+}
+
+// SkillScoreSummary provides a compact view of a skill's current mastery estimate in a session.
+message SkillScoreSummary {
+  string skill_id = 1;
+  string skill_name = 2;
+  common.SkillScore score = 3;
+  int32 turns_asked = 4;
+}
+
+// SessionSummary provides metadata and headline metrics for an interview session in list views.
+message SessionSummary {
+  string session_id = 1;
+  string cv_id = 2;
+  string jd_id = 3;
+  common.SkillLevel target_level = 4;
+  SessionStatus status = 5;
+  int32 turn_count = 6;
+  double overall_score = 7;
+  google.protobuf.Timestamp started_at = 8;
+  google.protobuf.Timestamp completed_at = 9;
+}
+
+// SessionReport contains the comprehensive post-interview evaluation and study recommendations.
+message SessionReport {
+  string session_id = 1;
+  SessionStatus status = 2;
+  common.SkillLevel target_level = 3;
+  double overall_score = 4;
+  reserved 5;
+  reserved "summary";
+  repeated common.SkillReport skills = 6;
+  repeated common.SkillRef out_of_kb_skills = 7;
+  google.protobuf.Timestamp started_at = 8;
+  google.protobuf.Timestamp completed_at = 9;
+}
+
+// InterviewService orchestrates adaptive technical interview sessions and reporting.
+service InterviewService {
+  // StartSession initializes a new adaptive interview session and returns the opening question.
+  rpc StartSession(StartSessionRequest) returns (StartSessionResponse);
+  // SubmitAnswer evaluates a candidate's answer and returns grading plus the next question.
+  rpc SubmitAnswer(SubmitAnswerRequest) returns (SubmitAnswerResponse);
+  // EndSession concludes an active interview session and generates the final report.
+  rpc EndSession(EndSessionRequest) returns (EndSessionResponse);
+  // GetSession retrieves the current state, active question, and skill scores of an interview session.
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
+  // GetReport retrieves the evaluation report for a completed interview session.
+  rpc GetReport(GetReportRequest) returns (GetReportResponse);
+  // ListSessions returns a paginated list of interview sessions for the authenticated user.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  // PurgeUser deletes all interview sessions and related data for a deleted user account.
+  rpc PurgeUser(PurgeUserRequest) returns (PurgeUserResponse);
+}
+
+message StartSessionRequest {
+  string cv_id = 1;
+  string jd_id = 2;
+  reserved 3, 4;
+  reserved "target_level", "max_turns";
+}
+
+message StartSessionResponse {
+  string session_id = 1;
+  SessionStatus status = 2;
+  QuestionPrompt first_question = 3;
+  repeated SkillScoreSummary initial_scores = 4;
+  repeated common.SkillRef out_of_kb_skills = 5;
+  google.protobuf.Timestamp started_at = 6;
+}
+
+message SubmitAnswerRequest {
+  string session_id = 1;
+  // Client-generated idempotency key to prevent duplicate turn submission on retry.
+  string request_id = 2;
+  string answer_text = 3;
+}
+
+message SubmitAnswerResponse {
+  string session_id = 1;
+  SessionStatus status = 2;
+  common.GuardVerdict guard_verdict = 3;
+  TurnGrading grading = 4;
+  QuestionPrompt next_question = 5;
+  repeated SkillScoreSummary skill_scores = 6;
+  bool is_completed = 7;
+}
+
+message EndSessionRequest {
+  string session_id = 1;
+  string reason = 2;
+}
+
+message EndSessionResponse {
+  SessionReport report = 1;
+}
+
+message GetSessionRequest {
+  string session_id = 1;
+}
+
+message GetSessionResponse {
+  string session_id = 1;
+  string cv_id = 2;
+  string jd_id = 3;
+  common.SkillLevel target_level = 4;
+  SessionStatus status = 5;
+  int32 turn_count = 6;
+  // Unset when the session is completed.
+  QuestionPrompt current_question = 7;
+  repeated SkillScoreSummary skill_scores = 8;
+  repeated common.SkillRef out_of_kb_skills = 9;
+  google.protobuf.Timestamp started_at = 10;
+  google.protobuf.Timestamp completed_at = 11;
+}
+
+message GetReportRequest {
+  string session_id = 1;
+}
+
+message GetReportResponse {
+  SessionReport report = 1;
+}
+
+message ListSessionsRequest {
+  common.PageRequest page = 1;
+  optional SessionStatus status_filter = 2;
+}
+
+message ListSessionsResponse {
+  repeated SessionSummary sessions = 1;
+  common.PageResponse page = 2;
+}
+
+message PurgeUserRequest {
+  string user_id = 1;
+}
+
+message PurgeUserResponse {
+  int32 deleted_sessions = 1;
+  google.protobuf.Timestamp purged_at = 2;
+}
