@@ -1,0 +1,18 @@
+# --- fullstack-kit ---
+# Personal Claude Code settings and per-machine agent memory
+.claude/settings.local.json
+.claude/agent-memory-local/
+# Secrets: never commit real env files (keep the documented example)
+.env
+.env.*
+!.env.example
+# OS / editor noise
+.DS_Store
+*.swp
+.idea/
+.vscode/*
+!.vscode/extensions.json
+# Claude Code plans are personal working notes by default.
+# To share them with the team, delete the next line and commit .claude/plans/
+# (or keep it and add "!.claude/plans/" below to track them explicitly).
+.claude/plans/
