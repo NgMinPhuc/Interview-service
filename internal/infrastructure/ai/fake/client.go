@@ -355,6 +355,17 @@ func (c *Client) BuildReport(ctx context.Context, req application.AIBuildReportR
 		OverallScore: overall,
 		Skills:       skills,
 		TotalTurns:   st.GetTotalTurns(),
+		Record: &domain.ReportRecord{
+			SessionID:        st.GetSessionId(),
+			OverallScore:     overall,
+			JDFitScore:       overall,
+			Skills:           skills,
+			TotalTurns:       st.GetTotalTurns(),
+			UserAdvice:       "Review core concurrency and indexing trade-offs.",
+			RecruiterSummary: "Demonstrated solid fundamentals across evaluated backend skills.",
+			AdminNotes:       "Deterministic fake AI report record.",
+			Disclaimer:       domain.DefaultReportDisclaimer,
+		},
 	}, nil
 }
 

@@ -74,3 +74,87 @@ func TestGuardVerdictAndReportEvidences(t *testing.T) {
 		t.Fatalf("expected 3 evidences, got %d", got)
 	}
 }
+
+func TestReportProject_FromRecordAndLegacy(t *testing.T) {
+	rec := &domain.ReportRecord{
+		SessionID:    "sess-rec",
+		OverallScore: 0.91,
+		JDFitScore:   0.85,
+		Skills: []domain.SkillReport{{
+			SkillID:   "sk-record",
+			SkillName: "Record Skill",
+			Score:     domain.SkillScore{Mean: 0.91},
+			Nuggets: []domain.NuggetEvidence{{
+				SkillID:  "sk-record",
+				NuggetID: "n-rec",
+				Quote:    "candidate raw quote",
+			}},
+			StudyMaterials: []domain.ChunkRef{{ChunkID: "ch-rec"}},
+			TurnsAsked:     3,
+		}},
+		OutOfKBSkills:    []domain.SkillRef{{SkillID: "sk-oob", Name: "OOB"}},
+		UserAdvice:       "Record user advice",
+		RecruiterSummary: "Record recruiter summary",
+		AdminNotes:       "Record admin notes",
+		Disclaimer:       "Record disclaimer",
+	}
+	repWithRecord := domain.Report{
+		SessionID:        "sess-rec",
+		OverallScore:     0.10, // legacy value intentionally different
+		Skills:           []domain.SkillReport{{SkillID: "sk-legacy"}},
+		UserAdvice:       "Legacy user advice",
+		RecruiterSummary: "Legacy recruiter summary",
+		AdminNotes:       "Legacy admin notes",
+		Record:           rec,
+		Payload:          []byte("raw"),
+		RecordPayload:    []byte("raw-rec"),
+	}
+
+	u := repWithRecord.Project(domain.ReportViewUser)
+	if u.OverallScore != 0.91 || u.UserAdvice != "Record user advice" || u.Disclaimer != "Record disclaimer" {
+		t.Fatalf("USER view did not project from record: %+v", u)
+	}
+	if u.RecruiterSummary != "" || u.AdminNotes != "" || u.Record != nil || u.Payload != nil || u.RecordPayload != nil {
+		t.Fatalf("USER view leaked restricted/internal fields: %+v", u)
+	}
+	if len(u.Skills) != 1 || u.Skills[0].SkillID != "sk-record" || len(u.Skills[0].Nuggets) != 1 || len(u.Skills[0].StudyMaterials) != 1 {
+		t.Fatalf("USER view skills mismatch: %+v", u.Skills)
+	}
+
+	r := repWithRecord.Project(domain.ReportViewRecruiter)
+	if r.OverallScore != 0.91 || r.RecruiterSummary != "Record recruiter summary" || r.Disclaimer != "Record disclaimer" {
+		t.Fatalf("RECRUITER view did not project from record: %+v", r)
+	}
+	if r.UserAdvice != "" || r.AdminNotes != "" {
+		t.Fatalf("RECRUITER view leaked restricted fields: %+v", r)
+	}
+	if len(r.Skills) != 1 || r.Skills[0].SkillID != "sk-record" || len(r.Skills[0].Nuggets) != 0 || len(r.Skills[0].StudyMaterials) != 0 {
+		t.Fatalf("RECRUITER view leaked skill details: %+v", r.Skills)
+	}
+
+	a := repWithRecord.Project(domain.ReportViewAdmin)
+	if a.UserAdvice != "Record user advice" || a.RecruiterSummary != "Record recruiter summary" || a.AdminNotes != "Record admin notes" {
+		t.Fatalf("ADMIN view missing record narratives: %+v", a)
+	}
+	if len(a.Skills) != 1 || len(a.Skills[0].Nuggets) != 1 || len(a.Skills[0].StudyMaterials) != 1 {
+		t.Fatalf("ADMIN view stripped skill details: %+v", a.Skills)
+	}
+
+	// Legacy report without Record must still project cleanly.
+	legacy := domain.Report{
+		SessionID:        "sess-legacy",
+		OverallScore:     0.65,
+		Skills:           []domain.SkillReport{{SkillID: "sk-legacy", Nuggets: []domain.NuggetEvidence{{NuggetID: "n1"}}}},
+		UserAdvice:       "Legacy advice",
+		RecruiterSummary: "Legacy recruiter",
+		AdminNotes:       "Legacy admin",
+	}
+	lu := legacy.Project(domain.ReportViewUser)
+	if lu.UserAdvice != "Legacy advice" || lu.RecruiterSummary != "" || lu.AdminNotes != "" || lu.Disclaimer != domain.DefaultReportDisclaimer {
+		t.Fatalf("legacy USER view mismatch: %+v", lu)
+	}
+	lr := legacy.Project(domain.ReportViewRecruiter)
+	if lr.RecruiterSummary != "Legacy recruiter" || lr.UserAdvice != "" || lr.AdminNotes != "" || len(lr.Skills[0].Nuggets) != 0 {
+		t.Fatalf("legacy RECRUITER view mismatch: %+v", lr)
+	}
+}

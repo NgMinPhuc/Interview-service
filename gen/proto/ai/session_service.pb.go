@@ -476,6 +476,149 @@ func (x *BuildReportRequest) GetState() *SessionState {
 	return nil
 }
 
+// ReportRecord is the single structured report produced by BuildReport so Interview-service
+// can filter it into User, Admin, and Recruiter views without extra LLM calls (ADR-0007).
+type ReportRecord struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	SessionId        string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	OverallScore     float64                `protobuf:"fixed64,2,opt,name=overall_score,json=overallScore,proto3" json:"overall_score,omitempty"`
+	JdFitScore       float64                `protobuf:"fixed64,3,opt,name=jd_fit_score,json=jdFitScore,proto3" json:"jd_fit_score,omitempty"`
+	SkillReports     []*common.SkillReport  `protobuf:"bytes,4,rep,name=skill_reports,json=skillReports,proto3" json:"skill_reports,omitempty"`
+	OutOfKbSkills    []*common.SkillRef     `protobuf:"bytes,5,rep,name=out_of_kb_skills,json=outOfKbSkills,proto3" json:"out_of_kb_skills,omitempty"`
+	Strengths        []string               `protobuf:"bytes,6,rep,name=strengths,proto3" json:"strengths,omitempty"`
+	CvContradictions []string               `protobuf:"bytes,7,rep,name=cv_contradictions,json=cvContradictions,proto3" json:"cv_contradictions,omitempty"`
+	TotalTurns       int32                  `protobuf:"varint,8,opt,name=total_turns,json=totalTurns,proto3" json:"total_turns,omitempty"`
+	UserAdvice       string                 `protobuf:"bytes,9,opt,name=user_advice,json=userAdvice,proto3" json:"user_advice,omitempty"`
+	RecruiterSummary string                 `protobuf:"bytes,10,opt,name=recruiter_summary,json=recruiterSummary,proto3" json:"recruiter_summary,omitempty"`
+	AdminNotes       string                 `protobuf:"bytes,11,opt,name=admin_notes,json=adminNotes,proto3" json:"admin_notes,omitempty"`
+	Disclaimer       string                 `protobuf:"bytes,12,opt,name=disclaimer,proto3" json:"disclaimer,omitempty"`
+	// Empty in workflow mode; populated with agent step trace when running in agent mode.
+	Trace         []string `protobuf:"bytes,13,rep,name=trace,proto3" json:"trace,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportRecord) Reset() {
+	*x = ReportRecord{}
+	mi := &file_ai_session_service_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportRecord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportRecord) ProtoMessage() {}
+
+func (x *ReportRecord) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_session_service_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportRecord.ProtoReflect.Descriptor instead.
+func (*ReportRecord) Descriptor() ([]byte, []int) {
+	return file_ai_session_service_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ReportRecord) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *ReportRecord) GetOverallScore() float64 {
+	if x != nil {
+		return x.OverallScore
+	}
+	return 0
+}
+
+func (x *ReportRecord) GetJdFitScore() float64 {
+	if x != nil {
+		return x.JdFitScore
+	}
+	return 0
+}
+
+func (x *ReportRecord) GetSkillReports() []*common.SkillReport {
+	if x != nil {
+		return x.SkillReports
+	}
+	return nil
+}
+
+func (x *ReportRecord) GetOutOfKbSkills() []*common.SkillRef {
+	if x != nil {
+		return x.OutOfKbSkills
+	}
+	return nil
+}
+
+func (x *ReportRecord) GetStrengths() []string {
+	if x != nil {
+		return x.Strengths
+	}
+	return nil
+}
+
+func (x *ReportRecord) GetCvContradictions() []string {
+	if x != nil {
+		return x.CvContradictions
+	}
+	return nil
+}
+
+func (x *ReportRecord) GetTotalTurns() int32 {
+	if x != nil {
+		return x.TotalTurns
+	}
+	return 0
+}
+
+func (x *ReportRecord) GetUserAdvice() string {
+	if x != nil {
+		return x.UserAdvice
+	}
+	return ""
+}
+
+func (x *ReportRecord) GetRecruiterSummary() string {
+	if x != nil {
+		return x.RecruiterSummary
+	}
+	return ""
+}
+
+func (x *ReportRecord) GetAdminNotes() string {
+	if x != nil {
+		return x.AdminNotes
+	}
+	return ""
+}
+
+func (x *ReportRecord) GetDisclaimer() string {
+	if x != nil {
+		return x.Disclaimer
+	}
+	return ""
+}
+
+func (x *ReportRecord) GetTrace() []string {
+	if x != nil {
+		return x.Trace
+	}
+	return nil
+}
+
 type BuildReportResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
@@ -483,13 +626,14 @@ type BuildReportResponse struct {
 	SkillReports  []*common.SkillReport  `protobuf:"bytes,3,rep,name=skill_reports,json=skillReports,proto3" json:"skill_reports,omitempty"`
 	OutOfKbSkills []*common.SkillRef     `protobuf:"bytes,4,rep,name=out_of_kb_skills,json=outOfKbSkills,proto3" json:"out_of_kb_skills,omitempty"`
 	TotalTurns    int32                  `protobuf:"varint,5,opt,name=total_turns,json=totalTurns,proto3" json:"total_turns,omitempty"`
+	Record        *ReportRecord          `protobuf:"bytes,6,opt,name=record,proto3" json:"record,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BuildReportResponse) Reset() {
 	*x = BuildReportResponse{}
-	mi := &file_ai_session_service_proto_msgTypes[6]
+	mi := &file_ai_session_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -501,7 +645,7 @@ func (x *BuildReportResponse) String() string {
 func (*BuildReportResponse) ProtoMessage() {}
 
 func (x *BuildReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_session_service_proto_msgTypes[6]
+	mi := &file_ai_session_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -514,7 +658,7 @@ func (x *BuildReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildReportResponse.ProtoReflect.Descriptor instead.
 func (*BuildReportResponse) Descriptor() ([]byte, []int) {
-	return file_ai_session_service_proto_rawDescGZIP(), []int{6}
+	return file_ai_session_service_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *BuildReportResponse) GetSessionId() string {
@@ -550,6 +694,13 @@ func (x *BuildReportResponse) GetTotalTurns() int32 {
 		return x.TotalTurns
 	}
 	return 0
+}
+
+func (x *BuildReportResponse) GetRecord() *ReportRecord {
+	if x != nil {
+		return x.Record
+	}
+	return nil
 }
 
 var File_ai_session_service_proto protoreflect.FileDescriptor
@@ -597,7 +748,29 @@ const file_ai_session_service_proto_rawDesc = "" +
 	" \x03(\v2\x10.common.ChunkRefR\x10retrievedSources\x12D\n" +
 	"\x15next_question_sources\x18\v \x03(\v2\x10.common.ChunkRefR\x13nextQuestionSources\"<\n" +
 	"\x12BuildReportRequest\x12&\n" +
-	"\x05state\x18\x01 \x01(\v2\x10.ai.SessionStateR\x05state\"\xef\x01\n" +
+	"\x05state\x18\x01 \x01(\v2\x10.ai.SessionStateR\x05state\"\xfa\x03\n" +
+	"\fReportRecord\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12#\n" +
+	"\roverall_score\x18\x02 \x01(\x01R\foverallScore\x12 \n" +
+	"\fjd_fit_score\x18\x03 \x01(\x01R\n" +
+	"jdFitScore\x128\n" +
+	"\rskill_reports\x18\x04 \x03(\v2\x13.common.SkillReportR\fskillReports\x129\n" +
+	"\x10out_of_kb_skills\x18\x05 \x03(\v2\x10.common.SkillRefR\routOfKbSkills\x12\x1c\n" +
+	"\tstrengths\x18\x06 \x03(\tR\tstrengths\x12+\n" +
+	"\x11cv_contradictions\x18\a \x03(\tR\x10cvContradictions\x12\x1f\n" +
+	"\vtotal_turns\x18\b \x01(\x05R\n" +
+	"totalTurns\x12\x1f\n" +
+	"\vuser_advice\x18\t \x01(\tR\n" +
+	"userAdvice\x12+\n" +
+	"\x11recruiter_summary\x18\n" +
+	" \x01(\tR\x10recruiterSummary\x12\x1f\n" +
+	"\vadmin_notes\x18\v \x01(\tR\n" +
+	"adminNotes\x12\x1e\n" +
+	"\n" +
+	"disclaimer\x18\f \x01(\tR\n" +
+	"disclaimer\x12\x14\n" +
+	"\x05trace\x18\r \x03(\tR\x05trace\"\x99\x02\n" +
 	"\x13BuildReportResponse\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12#\n" +
@@ -605,7 +778,8 @@ const file_ai_session_service_proto_rawDesc = "" +
 	"\rskill_reports\x18\x03 \x03(\v2\x13.common.SkillReportR\fskillReports\x129\n" +
 	"\x10out_of_kb_skills\x18\x04 \x03(\v2\x10.common.SkillRefR\routOfKbSkills\x12\x1f\n" +
 	"\vtotal_turns\x18\x05 \x01(\x05R\n" +
-	"totalTurns2\xd0\x01\n" +
+	"totalTurns\x12(\n" +
+	"\x06record\x18\x06 \x01(\v2\x10.ai.ReportRecordR\x06record2\xd0\x01\n" +
 	"\x0eSessionService\x12>\n" +
 	"\vInitSession\x12\x16.ai.InitSessionRequest\x1a\x17.ai.InitSessionResponse\x12>\n" +
 	"\vConductTurn\x12\x16.ai.ConductTurnRequest\x1a\x17.ai.ConductTurnResponse\x12>\n" +
@@ -624,7 +798,7 @@ func file_ai_session_service_proto_rawDescGZIP() []byte {
 	return file_ai_session_service_proto_rawDescData
 }
 
-var file_ai_session_service_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_ai_session_service_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_ai_session_service_proto_goTypes = []any{
 	(*InitSessionRequest)(nil),      // 0: ai.InitSessionRequest
 	(*InitSessionResponse)(nil),     // 1: ai.InitSessionResponse
@@ -632,46 +806,50 @@ var file_ai_session_service_proto_goTypes = []any{
 	(*TurnTraceSummary)(nil),        // 3: ai.TurnTraceSummary
 	(*ConductTurnResponse)(nil),     // 4: ai.ConductTurnResponse
 	(*BuildReportRequest)(nil),      // 5: ai.BuildReportRequest
-	(*BuildReportResponse)(nil),     // 6: ai.BuildReportResponse
-	(*common.CandidateProfile)(nil), // 7: common.CandidateProfile
-	(*SessionState)(nil),            // 8: ai.SessionState
-	(*ActiveCardState)(nil),         // 9: ai.ActiveCardState
-	(*common.SkillRef)(nil),         // 10: common.SkillRef
-	(*common.ChunkRef)(nil),         // 11: common.ChunkRef
-	(common.GuardVerdict)(0),        // 12: common.GuardVerdict
-	(common.PolicyAction)(0),        // 13: common.PolicyAction
-	(*common.NuggetEvidence)(nil),   // 14: common.NuggetEvidence
-	(*common.SkillReport)(nil),      // 15: common.SkillReport
+	(*ReportRecord)(nil),            // 6: ai.ReportRecord
+	(*BuildReportResponse)(nil),     // 7: ai.BuildReportResponse
+	(*common.CandidateProfile)(nil), // 8: common.CandidateProfile
+	(*SessionState)(nil),            // 9: ai.SessionState
+	(*ActiveCardState)(nil),         // 10: ai.ActiveCardState
+	(*common.SkillRef)(nil),         // 11: common.SkillRef
+	(*common.ChunkRef)(nil),         // 12: common.ChunkRef
+	(common.GuardVerdict)(0),        // 13: common.GuardVerdict
+	(common.PolicyAction)(0),        // 14: common.PolicyAction
+	(*common.NuggetEvidence)(nil),   // 15: common.NuggetEvidence
+	(*common.SkillReport)(nil),      // 16: common.SkillReport
 }
 var file_ai_session_service_proto_depIdxs = []int32{
-	7,  // 0: ai.InitSessionRequest.profile:type_name -> common.CandidateProfile
-	8,  // 1: ai.InitSessionResponse.state:type_name -> ai.SessionState
-	9,  // 2: ai.InitSessionResponse.first_card:type_name -> ai.ActiveCardState
-	10, // 3: ai.InitSessionResponse.out_of_kb_skills:type_name -> common.SkillRef
-	11, // 4: ai.InitSessionResponse.first_question_sources:type_name -> common.ChunkRef
-	8,  // 5: ai.ConductTurnRequest.state:type_name -> ai.SessionState
-	8,  // 6: ai.ConductTurnResponse.state:type_name -> ai.SessionState
-	12, // 7: ai.ConductTurnResponse.guard_verdict:type_name -> common.GuardVerdict
-	13, // 8: ai.ConductTurnResponse.action:type_name -> common.PolicyAction
-	14, // 9: ai.ConductTurnResponse.turn_evidences:type_name -> common.NuggetEvidence
-	9,  // 10: ai.ConductTurnResponse.next_card:type_name -> ai.ActiveCardState
+	8,  // 0: ai.InitSessionRequest.profile:type_name -> common.CandidateProfile
+	9,  // 1: ai.InitSessionResponse.state:type_name -> ai.SessionState
+	10, // 2: ai.InitSessionResponse.first_card:type_name -> ai.ActiveCardState
+	11, // 3: ai.InitSessionResponse.out_of_kb_skills:type_name -> common.SkillRef
+	12, // 4: ai.InitSessionResponse.first_question_sources:type_name -> common.ChunkRef
+	9,  // 5: ai.ConductTurnRequest.state:type_name -> ai.SessionState
+	9,  // 6: ai.ConductTurnResponse.state:type_name -> ai.SessionState
+	13, // 7: ai.ConductTurnResponse.guard_verdict:type_name -> common.GuardVerdict
+	14, // 8: ai.ConductTurnResponse.action:type_name -> common.PolicyAction
+	15, // 9: ai.ConductTurnResponse.turn_evidences:type_name -> common.NuggetEvidence
+	10, // 10: ai.ConductTurnResponse.next_card:type_name -> ai.ActiveCardState
 	3,  // 11: ai.ConductTurnResponse.trace:type_name -> ai.TurnTraceSummary
-	11, // 12: ai.ConductTurnResponse.retrieved_sources:type_name -> common.ChunkRef
-	11, // 13: ai.ConductTurnResponse.next_question_sources:type_name -> common.ChunkRef
-	8,  // 14: ai.BuildReportRequest.state:type_name -> ai.SessionState
-	15, // 15: ai.BuildReportResponse.skill_reports:type_name -> common.SkillReport
-	10, // 16: ai.BuildReportResponse.out_of_kb_skills:type_name -> common.SkillRef
-	0,  // 17: ai.SessionService.InitSession:input_type -> ai.InitSessionRequest
-	2,  // 18: ai.SessionService.ConductTurn:input_type -> ai.ConductTurnRequest
-	5,  // 19: ai.SessionService.BuildReport:input_type -> ai.BuildReportRequest
-	1,  // 20: ai.SessionService.InitSession:output_type -> ai.InitSessionResponse
-	4,  // 21: ai.SessionService.ConductTurn:output_type -> ai.ConductTurnResponse
-	6,  // 22: ai.SessionService.BuildReport:output_type -> ai.BuildReportResponse
-	20, // [20:23] is the sub-list for method output_type
-	17, // [17:20] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	12, // 12: ai.ConductTurnResponse.retrieved_sources:type_name -> common.ChunkRef
+	12, // 13: ai.ConductTurnResponse.next_question_sources:type_name -> common.ChunkRef
+	9,  // 14: ai.BuildReportRequest.state:type_name -> ai.SessionState
+	16, // 15: ai.ReportRecord.skill_reports:type_name -> common.SkillReport
+	11, // 16: ai.ReportRecord.out_of_kb_skills:type_name -> common.SkillRef
+	16, // 17: ai.BuildReportResponse.skill_reports:type_name -> common.SkillReport
+	11, // 18: ai.BuildReportResponse.out_of_kb_skills:type_name -> common.SkillRef
+	6,  // 19: ai.BuildReportResponse.record:type_name -> ai.ReportRecord
+	0,  // 20: ai.SessionService.InitSession:input_type -> ai.InitSessionRequest
+	2,  // 21: ai.SessionService.ConductTurn:input_type -> ai.ConductTurnRequest
+	5,  // 22: ai.SessionService.BuildReport:input_type -> ai.BuildReportRequest
+	1,  // 23: ai.SessionService.InitSession:output_type -> ai.InitSessionResponse
+	4,  // 24: ai.SessionService.ConductTurn:output_type -> ai.ConductTurnResponse
+	7,  // 25: ai.SessionService.BuildReport:output_type -> ai.BuildReportResponse
+	23, // [23:26] is the sub-list for method output_type
+	20, // [20:23] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_ai_session_service_proto_init() }
@@ -686,7 +864,7 @@ func file_ai_session_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ai_session_service_proto_rawDesc), len(file_ai_session_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

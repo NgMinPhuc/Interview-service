@@ -34,7 +34,7 @@ func (s *Service) GetReport(ctx context.Context, sessionID string) (domain.Repor
 	if err != nil {
 		return domain.Report{}, fmt.Errorf("get report: %w", err)
 	}
-	return rep, nil
+	return rep.Project(domain.ReportViewUser), nil
 }
 
 // ListSessionsInput holds pagination and filter arguments for ListSessions.

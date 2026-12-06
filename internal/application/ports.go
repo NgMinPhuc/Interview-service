@@ -143,6 +143,7 @@ type AIBuildReportResp struct {
 	Skills        []domain.SkillReport
 	OutOfKBSkills []domain.SkillRef
 	TotalTurns    int32
+	Record        *domain.ReportRecord
 }
 
 // AIClient is the outbound port to AI-service's stateless SessionService.

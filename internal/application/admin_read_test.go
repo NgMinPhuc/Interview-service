@@ -202,3 +202,89 @@ func TestAdminGetReport_ViewsAndAuditLog(t *testing.T) {
 		}
 	}
 }
+
+func TestReportRecord_GetReportAndAdminGetReportAndLegacyFallback(t *testing.T) {
+	svc, repo, _, _, clk := newTestService(t)
+	candCtx := userCtx("cand-rec")
+	adminCtx := userCtx("admin-1", domain.RoleAdmin)
+
+	started, err := svc.StartSession(candCtx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	if err != nil {
+		t.Fatalf("StartSession: %v", err)
+	}
+	sessID := started.Session.ID
+	endRep, err := svc.EndSession(candCtx, application.EndSessionInput{SessionID: sessID, Reason: "done"})
+	if err != nil {
+		t.Fatalf("EndSession: %v", err)
+	}
+	// EndSession returns USER view: has UserAdvice & Disclaimer, never leaks RecruiterSummary/AdminNotes.
+	if endRep.UserAdvice == "" || endRep.Disclaimer == "" {
+		t.Fatalf("EndSession missing USER view fields: %+v", endRep)
+	}
+	if endRep.RecruiterSummary != "" || endRep.AdminNotes != "" {
+		t.Fatalf("EndSession leaked restricted fields: recruiter=%q admin=%q", endRep.RecruiterSummary, endRep.AdminNotes)
+	}
+
+	// Stored report must have persisted BuildReportResponse.record.
+	stored, err := repo.GetReport(candCtx, sessID)
+	if err != nil {
+		t.Fatalf("repo.GetReport: %v", err)
+	}
+	if stored.Record == nil {
+		t.Fatalf("expected stored report.Record to be persisted from BuildReportResponse.record")
+	}
+
+	// Candidate GetReport projects USER view from Record.
+	gotUser, err := svc.GetReport(candCtx, sessID)
+	if err != nil {
+		t.Fatalf("GetReport: %v", err)
+	}
+	if gotUser.UserAdvice != stored.Record.UserAdvice || gotUser.RecruiterSummary != "" || gotUser.AdminNotes != "" {
+		t.Fatalf("GetReport USER projection mismatch: %+v", gotUser)
+	}
+
+	// AdminGetReport projects RECRUITER and ADMIN views from Record.
+	recView, err := svc.AdminGetReport(adminCtx, application.AdminGetReportInput{SessionID: sessID, View: domain.ReportViewRecruiter})
+	if err != nil {
+		t.Fatalf("AdminGetReport(RECRUITER): %v", err)
+	}
+	if recView.Report.RecruiterSummary != stored.Record.RecruiterSummary || recView.Report.UserAdvice != "" || recView.Report.AdminNotes != "" {
+		t.Fatalf("AdminGetReport(RECRUITER) mismatch: %+v", recView.Report)
+	}
+	admView, err := svc.AdminGetReport(adminCtx, application.AdminGetReportInput{SessionID: sessID, View: domain.ReportViewAdmin})
+	if err != nil {
+		t.Fatalf("AdminGetReport(ADMIN): %v", err)
+	}
+	if admView.Report.AdminNotes != stored.Record.AdminNotes || admView.Report.UserAdvice != stored.Record.UserAdvice || admView.Report.RecruiterSummary != stored.Record.RecruiterSummary {
+		t.Fatalf("AdminGetReport(ADMIN) mismatch: %+v", admView.Report)
+	}
+
+	// Legacy session without Record (Record == nil) stays backward-compatible.
+	clk.t = clk.t.Add(time.Minute)
+	sess, err := repo.GetSession(candCtx, sessID)
+	if err != nil {
+		t.Fatalf("repo.GetSession: %v", err)
+	}
+	stored.Record = nil
+	stored.RecordPayload = nil
+	stored.UserAdvice = "Legacy user advice"
+	stored.RecruiterSummary = "Legacy recruiter summary"
+	stored.AdminNotes = "Legacy admin notes"
+	if err := repo.CompleteSessionWithReport(candCtx, sess.StateVersion, sess, stored); err != nil {
+		t.Fatalf("CompleteSessionWithReport legacy: %v", err)
+	}
+	legacyUser, err := svc.GetReport(candCtx, sessID)
+	if err != nil {
+		t.Fatalf("GetReport legacy: %v", err)
+	}
+	if legacyUser.UserAdvice != "Legacy user advice" || legacyUser.RecruiterSummary != "" || legacyUser.AdminNotes != "" {
+		t.Fatalf("legacy GetReport mismatch: %+v", legacyUser)
+	}
+	legacyRec, err := svc.AdminGetReport(adminCtx, application.AdminGetReportInput{SessionID: sessID, View: domain.ReportViewRecruiter})
+	if err != nil {
+		t.Fatalf("AdminGetReport legacy RECRUITER: %v", err)
+	}
+	if legacyRec.Report.RecruiterSummary != "Legacy recruiter summary" || legacyRec.Report.UserAdvice != "" || legacyRec.Report.AdminNotes != "" {
+		t.Fatalf("legacy AdminGetReport(RECRUITER) mismatch: %+v", legacyRec.Report)
+	}
+}
