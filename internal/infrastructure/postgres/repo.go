@@ -229,6 +229,14 @@ func (r *Repo) CompleteSessionWithReport(ctx context.Context, expectedVersion in
 			return fmt.Errorf("marshal report payload: %w", err)
 		}
 	}
+	recordPayload := report.RecordPayload
+	if len(recordPayload) == 0 && report.Record != nil {
+		var err error
+		recordPayload, err = r.codec.MarshalReportRecord(*report.Record)
+		if err != nil {
+			return fmt.Errorf("marshal report record: %w", err)
+		}
+	}
 
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -261,11 +269,13 @@ func (r *Repo) CompleteSessionWithReport(ctx context.Context, expectedVersion in
 		createdAt = time.Now().UTC()
 	}
 	_, err = tx.Exec(ctx, `
-		INSERT INTO reports (session_id, payload, created_at)
-		VALUES ($1, $2, $3)
+		INSERT INTO reports (session_id, payload, record_payload, created_at)
+		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (session_id) DO UPDATE
-		SET payload = EXCLUDED.payload, created_at = EXCLUDED.created_at`,
-		report.SessionID, payload, createdAt.UTC(),
+		SET payload = EXCLUDED.payload,
+		    record_payload = EXCLUDED.record_payload,
+		    created_at = EXCLUDED.created_at`,
+		report.SessionID, payload, recordPayload, createdAt.UTC(),
 	)
 	if err != nil {
 		return fmt.Errorf("upsert report: %w", err)
@@ -377,13 +387,15 @@ func (r *Repo) ClaimPendingEvidenceSessions(ctx context.Context, now time.Time, 
 	return out, nil
 }
 
-// GetReport loads and decodes the persisted protobuf report for sessionID.
+// GetReport loads and decodes the persisted protobuf report (and optional ReportRecord) for sessionID.
 func (r *Repo) GetReport(ctx context.Context, sessionID string) (domain.Report, error) {
 	var (
-		payload   []byte
-		createdAt time.Time
+		payload       []byte
+		recordPayload []byte
+		createdAt     time.Time
 	)
-	err := r.pool.QueryRow(ctx, `SELECT payload, created_at FROM reports WHERE session_id = $1`, sessionID).Scan(&payload, &createdAt)
+	err := r.pool.QueryRow(ctx, `SELECT payload, record_payload, created_at FROM reports WHERE session_id = $1`, sessionID).
+		Scan(&payload, &recordPayload, &createdAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Report{}, domain.ErrReportNotFound
 	}
@@ -393,6 +405,14 @@ func (r *Repo) GetReport(ctx context.Context, sessionID string) (domain.Report, 
 	rep, err := r.codec.UnmarshalReport(payload)
 	if err != nil {
 		return domain.Report{}, fmt.Errorf("unmarshal report payload: %w", err)
+	}
+	if len(recordPayload) > 0 {
+		rec, err := r.codec.UnmarshalReportRecord(recordPayload)
+		if err != nil {
+			return domain.Report{}, fmt.Errorf("unmarshal report record: %w", err)
+		}
+		rep.Record = &rec
+		rep.RecordPayload = recordPayload
 	}
 	rep.CreatedAt = createdAt.UTC()
 	return rep, nil

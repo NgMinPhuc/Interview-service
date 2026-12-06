@@ -60,8 +60,27 @@ type ReportAccessLog struct {
 	At        time.Time
 }
 
+// ReportRecord is the single structured report produced by AI BuildReport
+// so Interview-service can project User, Admin, and Recruiter views without
+// extra LLM calls (ADR-0007).
+type ReportRecord struct {
+	SessionID        string
+	OverallScore     float64
+	JDFitScore       float64
+	Skills           []SkillReport
+	OutOfKBSkills    []SkillRef
+	Strengths        []string
+	CVContradictions []string
+	TotalTurns       int32
+	UserAdvice       string
+	RecruiterSummary string
+	AdminNotes       string
+	Disclaimer       string
+	Trace            []string
+}
+
 // Report holds the structured post-interview evaluation plus its serialized
-// protobuf payload (interview.SessionReport) for durable storage.
+// protobuf payload (interview.SessionReport) and optional AI ReportRecord for durable storage.
 type Report struct {
 	SessionID        string
 	Status           SessionStatus
@@ -75,25 +94,50 @@ type Report struct {
 	RecruiterSummary string
 	AdminNotes       string
 	Disclaimer       string
+	Record           *ReportRecord
 	Payload          []byte
+	RecordPayload    []byte
 	CreatedAt        time.Time
 }
 
 // CollectEvidences flattens all NuggetEvidence items across all skill reports
 // for pushing to CV-service via PushSessionEvidence.
 func (r Report) CollectEvidences() []NuggetEvidence {
+	skills := r.Skills
+	if len(skills) == 0 && r.Record != nil {
+		skills = r.Record.Skills
+	}
 	var out []NuggetEvidence
-	for _, sr := range r.Skills {
+	for _, sr := range skills {
 		out = append(out, sr.Nuggets...)
 	}
 	return out
 }
 
 // Project returns a copy of r filtered to the fields permitted for view (ADR-0007).
+// When r.Record is present (AI BuildReportResponse.record), all 3 views are projected
+// from r.Record; legacy reports without r.Record fall back to r's top-level fields.
 func (r Report) Project(view ReportView) Report {
 	out := r
 	out.Payload = nil
-	out.OutOfKBSkills = slices.Clone(r.OutOfKBSkills)
+	out.Record = nil
+	out.RecordPayload = nil
+
+	skills := r.Skills
+	outOfKB := r.OutOfKBSkills
+	if r.Record != nil {
+		rec := r.Record
+		out.OverallScore = rec.OverallScore
+		skills = rec.Skills
+		if len(rec.OutOfKBSkills) > 0 {
+			outOfKB = rec.OutOfKBSkills
+		}
+		out.UserAdvice = rec.UserAdvice
+		out.RecruiterSummary = rec.RecruiterSummary
+		out.AdminNotes = rec.AdminNotes
+		out.Disclaimer = rec.Disclaimer
+	}
+	out.OutOfKBSkills = slices.Clone(outOfKB)
 	if out.Disclaimer == "" {
 		out.Disclaimer = DefaultReportDisclaimer
 	}
@@ -102,17 +146,17 @@ func (r Report) Project(view ReportView) Report {
 	case ReportViewUser:
 		out.RecruiterSummary = ""
 		out.AdminNotes = ""
-		out.Skills = cloneSkillReports(r.Skills, true)
+		out.Skills = cloneSkillReports(skills, true)
 	case ReportViewRecruiter:
 		out.UserAdvice = ""
 		out.AdminNotes = ""
-		out.Skills = cloneSkillReports(r.Skills, false)
+		out.Skills = cloneSkillReports(skills, false)
 	case ReportViewAdmin:
-		out.Skills = cloneSkillReports(r.Skills, true)
+		out.Skills = cloneSkillReports(skills, true)
 	default:
 		out.RecruiterSummary = ""
 		out.AdminNotes = ""
-		out.Skills = cloneSkillReports(r.Skills, true)
+		out.Skills = cloneSkillReports(skills, true)
 	}
 	return out
 }

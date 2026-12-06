@@ -177,13 +177,17 @@ func TestStartSubmitIdempotencyGuardBlockAndAutoEnd(t *testing.T) {
 		t.Fatalf("auto-End must push with the service token, got %v", cv.PushedTokens)
 	}
 
-	// Report is now available.
+	// Report is now available (projected to USER view).
 	rep, err := svc.GetReport(ctx, sessID)
 	if err != nil {
 		t.Fatalf("GetReport: %v", err)
 	}
-	if rep.SessionID != sessID || len(rep.Skills) == 0 || len(rep.Payload) == 0 {
+	if rep.SessionID != sessID || len(rep.Skills) == 0 || rep.Disclaimer == "" {
 		t.Fatalf("unexpected report: %+v", rep)
+	}
+	storedRep, err := repo.GetReport(ctx, sessID)
+	if err != nil || len(storedRep.Payload) == 0 {
+		t.Fatalf("expected persisted report payload, err=%v len=%d", err, len(storedRep.Payload))
 	}
 
 	// Second session for same user passes previously asked card IDs to AI InitSession.

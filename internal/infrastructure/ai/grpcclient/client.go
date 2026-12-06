@@ -131,9 +131,23 @@ func (c *Client) BuildReport(ctx context.Context, req application.AIBuildReportR
 	if err != nil {
 		return application.AIBuildReportResp{}, mapAIError("BuildReport", err)
 	}
-	skills := make([]domain.SkillReport, 0, len(resp.GetSkillReports()))
-	for _, sr := range resp.GetSkillReports() {
-		skills = append(skills, domain.SkillReport{
+	return application.AIBuildReportResp{
+		SessionID:     resp.GetSessionId(),
+		OverallScore:  resp.GetOverallScore(),
+		Skills:        fromProtoSkillReports(resp.GetSkillReports()),
+		OutOfKBSkills: fromProtoSkillRefs(resp.GetOutOfKbSkills()),
+		TotalTurns:    resp.GetTotalTurns(),
+		Record:        fromProtoReportRecord(resp.GetRecord()),
+	}, nil
+}
+
+func fromProtoSkillReports(in []*commonpb.SkillReport) []domain.SkillReport {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]domain.SkillReport, 0, len(in))
+	for _, sr := range in {
+		out = append(out, domain.SkillReport{
 			SkillID:        sr.GetSkillId(),
 			SkillName:      sr.GetSkillName(),
 			Score:          fromProtoScore(sr.GetScore()),
@@ -142,13 +156,28 @@ func (c *Client) BuildReport(ctx context.Context, req application.AIBuildReportR
 			TurnsAsked:     sr.GetTurnsAsked(),
 		})
 	}
-	return application.AIBuildReportResp{
-		SessionID:     resp.GetSessionId(),
-		OverallScore:  resp.GetOverallScore(),
-		Skills:        skills,
-		OutOfKBSkills: fromProtoSkillRefs(resp.GetOutOfKbSkills()),
-		TotalTurns:    resp.GetTotalTurns(),
-	}, nil
+	return out
+}
+
+func fromProtoReportRecord(rec *aipb.ReportRecord) *domain.ReportRecord {
+	if rec == nil {
+		return nil
+	}
+	return &domain.ReportRecord{
+		SessionID:        rec.GetSessionId(),
+		OverallScore:     rec.GetOverallScore(),
+		JDFitScore:       rec.GetJdFitScore(),
+		Skills:           fromProtoSkillReports(rec.GetSkillReports()),
+		OutOfKBSkills:    fromProtoSkillRefs(rec.GetOutOfKbSkills()),
+		Strengths:        append([]string(nil), rec.GetStrengths()...),
+		CVContradictions: append([]string(nil), rec.GetCvContradictions()...),
+		TotalTurns:       rec.GetTotalTurns(),
+		UserAdvice:       rec.GetUserAdvice(),
+		RecruiterSummary: rec.GetRecruiterSummary(),
+		AdminNotes:       rec.GetAdminNotes(),
+		Disclaimer:       rec.GetDisclaimer(),
+		Trace:            append([]string(nil), rec.GetTrace()...),
+	}
 }
 
 func mapAIError(rpc string, err error) error {

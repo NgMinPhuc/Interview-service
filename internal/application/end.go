@@ -28,7 +28,7 @@ func (s *Service) EndSession(ctx context.Context, in EndSessionInput) (domain.Re
 		if err != nil {
 			return domain.Report{}, fmt.Errorf("get existing report: %w", err)
 		}
-		return rep, nil
+		return rep.Project(domain.ReportViewUser), nil
 	}
 	return s.finalizeSession(ctx, sess)
 }
@@ -42,7 +42,20 @@ func (s *Service) finalizeSession(ctx context.Context, sess domain.Session) (dom
 	}
 
 	now := s.clock.Now().UTC()
+	skills := aiResp.Skills
+	overallScore := aiResp.OverallScore
 	outOfKB := aiResp.OutOfKBSkills
+	if aiResp.Record != nil {
+		if len(skills) == 0 {
+			skills = aiResp.Record.Skills
+		}
+		if overallScore == 0 {
+			overallScore = aiResp.Record.OverallScore
+		}
+		if len(outOfKB) == 0 {
+			outOfKB = aiResp.Record.OutOfKBSkills
+		}
+	}
 	if len(outOfKB) == 0 {
 		outOfKB = sess.OutOfKBSkills
 	}
@@ -50,12 +63,19 @@ func (s *Service) finalizeSession(ctx context.Context, sess domain.Session) (dom
 		SessionID:     sess.ID,
 		Status:        domain.SessionStatusCompleted,
 		TargetLevel:   sess.TargetLevel,
-		OverallScore:  aiResp.OverallScore,
-		Skills:        aiResp.Skills,
+		OverallScore:  overallScore,
+		Skills:        skills,
 		OutOfKBSkills: outOfKB,
 		StartedAt:     sess.StartedAt,
 		CompletedAt:   now,
+		Record:        aiResp.Record,
 		CreatedAt:     now,
+	}
+	if aiResp.Record != nil {
+		report.UserAdvice = aiResp.Record.UserAdvice
+		report.RecruiterSummary = aiResp.Record.RecruiterSummary
+		report.AdminNotes = aiResp.Record.AdminNotes
+		report.Disclaimer = aiResp.Record.Disclaimer
 	}
 	if s.reportCodec != nil {
 		payload, err := s.reportCodec.MarshalReport(report)
@@ -87,7 +107,7 @@ func (s *Service) finalizeSession(ctx context.Context, sess domain.Session) (dom
 		s.log.DebugContext(ctx, "no service credentials for evidence push; left pending for worker",
 			"session_id", sess.ID)
 	}
-	return report, nil
+	return report.Project(domain.ReportViewUser), nil
 }
 
 // evidenceContext returns a ctx that authenticates to CV-service as this
