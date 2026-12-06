@@ -19,13 +19,15 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	InterviewService_StartSession_FullMethodName = "/interview.InterviewService/StartSession"
-	InterviewService_SubmitAnswer_FullMethodName = "/interview.InterviewService/SubmitAnswer"
-	InterviewService_EndSession_FullMethodName   = "/interview.InterviewService/EndSession"
-	InterviewService_GetSession_FullMethodName   = "/interview.InterviewService/GetSession"
-	InterviewService_GetReport_FullMethodName    = "/interview.InterviewService/GetReport"
-	InterviewService_ListSessions_FullMethodName = "/interview.InterviewService/ListSessions"
-	InterviewService_PurgeUser_FullMethodName    = "/interview.InterviewService/PurgeUser"
+	InterviewService_StartSession_FullMethodName      = "/interview.InterviewService/StartSession"
+	InterviewService_SubmitAnswer_FullMethodName      = "/interview.InterviewService/SubmitAnswer"
+	InterviewService_EndSession_FullMethodName        = "/interview.InterviewService/EndSession"
+	InterviewService_GetSession_FullMethodName        = "/interview.InterviewService/GetSession"
+	InterviewService_GetReport_FullMethodName         = "/interview.InterviewService/GetReport"
+	InterviewService_ListSessions_FullMethodName      = "/interview.InterviewService/ListSessions"
+	InterviewService_PurgeUser_FullMethodName         = "/interview.InterviewService/PurgeUser"
+	InterviewService_AdminListSessions_FullMethodName = "/interview.InterviewService/AdminListSessions"
+	InterviewService_AdminGetReport_FullMethodName    = "/interview.InterviewService/AdminGetReport"
 )
 
 // InterviewServiceClient is the client API for InterviewService service.
@@ -48,6 +50,10 @@ type InterviewServiceClient interface {
 	ListSessions(ctx context.Context, in *ListSessionsRequest, opts ...grpc.CallOption) (*ListSessionsResponse, error)
 	// PurgeUser deletes all interview sessions and related data for a deleted user account.
 	PurgeUser(ctx context.Context, in *PurgeUserRequest, opts ...grpc.CallOption) (*PurgeUserResponse, error)
+	// AdminListSessions returns a paginated list of interview sessions for a given user (ADMIN role only).
+	AdminListSessions(ctx context.Context, in *AdminListSessionsRequest, opts ...grpc.CallOption) (*AdminListSessionsResponse, error)
+	// AdminGetReport retrieves a role-scoped view of a session report and records an audit log entry (ADMIN role only).
+	AdminGetReport(ctx context.Context, in *AdminGetReportRequest, opts ...grpc.CallOption) (*AdminGetReportResponse, error)
 }
 
 type interviewServiceClient struct {
@@ -128,6 +134,26 @@ func (c *interviewServiceClient) PurgeUser(ctx context.Context, in *PurgeUserReq
 	return out, nil
 }
 
+func (c *interviewServiceClient) AdminListSessions(ctx context.Context, in *AdminListSessionsRequest, opts ...grpc.CallOption) (*AdminListSessionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminListSessionsResponse)
+	err := c.cc.Invoke(ctx, InterviewService_AdminListSessions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *interviewServiceClient) AdminGetReport(ctx context.Context, in *AdminGetReportRequest, opts ...grpc.CallOption) (*AdminGetReportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminGetReportResponse)
+	err := c.cc.Invoke(ctx, InterviewService_AdminGetReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // InterviewServiceServer is the server API for InterviewService service.
 // All implementations must embed UnimplementedInterviewServiceServer
 // for forward compatibility.
@@ -148,6 +174,10 @@ type InterviewServiceServer interface {
 	ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error)
 	// PurgeUser deletes all interview sessions and related data for a deleted user account.
 	PurgeUser(context.Context, *PurgeUserRequest) (*PurgeUserResponse, error)
+	// AdminListSessions returns a paginated list of interview sessions for a given user (ADMIN role only).
+	AdminListSessions(context.Context, *AdminListSessionsRequest) (*AdminListSessionsResponse, error)
+	// AdminGetReport retrieves a role-scoped view of a session report and records an audit log entry (ADMIN role only).
+	AdminGetReport(context.Context, *AdminGetReportRequest) (*AdminGetReportResponse, error)
 	mustEmbedUnimplementedInterviewServiceServer()
 }
 
@@ -178,6 +208,12 @@ func (UnimplementedInterviewServiceServer) ListSessions(context.Context, *ListSe
 }
 func (UnimplementedInterviewServiceServer) PurgeUser(context.Context, *PurgeUserRequest) (*PurgeUserResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PurgeUser not implemented")
+}
+func (UnimplementedInterviewServiceServer) AdminListSessions(context.Context, *AdminListSessionsRequest) (*AdminListSessionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AdminListSessions not implemented")
+}
+func (UnimplementedInterviewServiceServer) AdminGetReport(context.Context, *AdminGetReportRequest) (*AdminGetReportResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AdminGetReport not implemented")
 }
 func (UnimplementedInterviewServiceServer) mustEmbedUnimplementedInterviewServiceServer() {}
 func (UnimplementedInterviewServiceServer) testEmbeddedByValue()                          {}
@@ -326,6 +362,42 @@ func _InterviewService_PurgeUser_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _InterviewService_AdminListSessions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminListSessionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InterviewServiceServer).AdminListSessions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InterviewService_AdminListSessions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InterviewServiceServer).AdminListSessions(ctx, req.(*AdminListSessionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _InterviewService_AdminGetReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminGetReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InterviewServiceServer).AdminGetReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InterviewService_AdminGetReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InterviewServiceServer).AdminGetReport(ctx, req.(*AdminGetReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // InterviewService_ServiceDesc is the grpc.ServiceDesc for InterviewService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -360,6 +432,14 @@ var InterviewService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PurgeUser",
 			Handler:    _InterviewService_PurgeUser_Handler,
+		},
+		{
+			MethodName: "AdminListSessions",
+			Handler:    _InterviewService_AdminListSessions_Handler,
+		},
+		{
+			MethodName: "AdminGetReport",
+			Handler:    _InterviewService_AdminGetReport_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

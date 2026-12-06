@@ -88,6 +88,8 @@ type SessionRepo interface {
 	ListSessions(ctx context.Context, userID string, filter ListSessionsFilter) (ListSessionsPage, error)
 	ListUserAskedCardIDs(ctx context.Context, userID string) ([]string, error)
 	PurgeUser(ctx context.Context, userID string) (int32, error)
+	RecordReportAccess(ctx context.Context, entry domain.ReportAccessLog) error
+	ListReportAccessLogs(ctx context.Context, sessionID string) ([]domain.ReportAccessLog, error)
 }
 
 // AIInitSessionReq is the input to AI SessionService.InitSession.

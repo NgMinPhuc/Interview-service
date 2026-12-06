@@ -21,6 +21,8 @@ type UseCases interface {
 	GetReport(ctx context.Context, sessionID string) (domain.Report, error)
 	ListSessions(ctx context.Context, in application.ListSessionsInput) (application.ListSessionsResult, error)
 	PurgeUser(ctx context.Context, userID string) (application.PurgeUserResult, error)
+	AdminListSessions(ctx context.Context, in application.AdminListSessionsInput) (application.ListSessionsResult, error)
+	AdminGetReport(ctx context.Context, in application.AdminGetReportInput) (application.AdminGetReportResult, error)
 }
 
 // Handler adapts interviewpb.InterviewServiceServer to UseCases.
@@ -119,5 +121,47 @@ func (h *Handler) PurgeUser(ctx context.Context, req *interviewpb.PurgeUserReque
 	return &interviewpb.PurgeUserResponse{
 		DeletedSessions: res.DeletedSessions,
 		PurgedAt:        timestamppb.New(res.PurgedAt),
+	}, nil
+}
+
+func (h *Handler) AdminListSessions(ctx context.Context, req *interviewpb.AdminListSessionsRequest) (*interviewpb.AdminListSessionsResponse, error) {
+	var statusFilter *domain.SessionStatus
+	if req.StatusFilter != nil {
+		st := domain.SessionStatus(req.GetStatusFilter())
+		statusFilter = &st
+	}
+	res, err := h.uc.AdminListSessions(ctx, application.AdminListSessionsInput{
+		UserID:       req.GetUserId(),
+		PageSize:     req.GetPage().GetPageSize(),
+		PageToken:    req.GetPage().GetPageToken(),
+		StatusFilter: statusFilter,
+	})
+	if err != nil {
+		return nil, err
+	}
+	summaries := make([]*interviewpb.SessionSummary, 0, len(res.Sessions))
+	for _, s := range res.Sessions {
+		summaries = append(summaries, toProtoSessionSummary(s))
+	}
+	return &interviewpb.AdminListSessionsResponse{
+		Sessions: summaries,
+		Page: &commonpb.PageResponse{
+			NextPageToken: res.NextPageToken,
+			TotalSize:     res.TotalSize,
+		},
+	}, nil
+}
+
+func (h *Handler) AdminGetReport(ctx context.Context, req *interviewpb.AdminGetReportRequest) (*interviewpb.AdminGetReportResponse, error) {
+	res, err := h.uc.AdminGetReport(ctx, application.AdminGetReportInput{
+		SessionID: req.GetSessionId(),
+		View:      domain.ReportView(req.GetView()),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &interviewpb.AdminGetReportResponse{
+		Report: toProtoSessionReport(res.Report),
+		View:   interviewpb.ReportView(res.View),
 	}, nil
 }

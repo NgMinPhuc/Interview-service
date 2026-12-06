@@ -210,6 +210,29 @@ func TestAllSevenRPCsAndAuthInterceptor(t *testing.T) {
 		t.Fatalf("ListSessions failed: %+v %v", listResp, err)
 	}
 
+	// 7b. AdminListSessions & AdminGetReport: candidate denied, ADMIN allowed.
+	ctxAdmin := h.authCtx(t, "admin-1", []string{"ADMIN"}, time.Now().Add(time.Hour))
+	if _, err := h.client.AdminListSessions(ctxA, &interviewpb.AdminListSessionsRequest{UserId: "user-a"}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("expected PermissionDenied for candidate AdminListSessions, got %v", status.Code(err))
+	}
+	adminListResp, err := h.client.AdminListSessions(ctxAdmin, &interviewpb.AdminListSessionsRequest{UserId: "user-a"})
+	if err != nil || len(adminListResp.GetSessions()) != 1 {
+		t.Fatalf("AdminListSessions failed: %+v %v", adminListResp, err)
+	}
+	if _, err := h.client.AdminGetReport(ctxA, &interviewpb.AdminGetReportRequest{
+		SessionId: sid,
+		View:      interviewpb.ReportView_REPORT_VIEW_USER,
+	}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("expected PermissionDenied for candidate AdminGetReport, got %v", status.Code(err))
+	}
+	adminRepResp, err := h.client.AdminGetReport(ctxAdmin, &interviewpb.AdminGetReportRequest{
+		SessionId: sid,
+		View:      interviewpb.ReportView_REPORT_VIEW_RECRUITER,
+	})
+	if err != nil || adminRepResp.GetReport().GetSessionId() != sid || adminRepResp.GetView() != interviewpb.ReportView_REPORT_VIEW_RECRUITER {
+		t.Fatalf("AdminGetReport failed: %+v %v", adminRepResp, err)
+	}
+
 	// 8. PurgeUser: candidate denied, SERVICE allowed.
 	if _, err := h.client.PurgeUser(ctxA, &interviewpb.PurgeUserRequest{UserId: "user-a"}); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("expected PermissionDenied for candidate PurgeUser, got %v", status.Code(err))

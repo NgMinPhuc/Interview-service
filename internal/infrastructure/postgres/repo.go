@@ -498,6 +498,62 @@ func (r *Repo) PurgeUser(ctx context.Context, userID string) (int32, error) {
 	return int32(tag.RowsAffected()), nil
 }
 
+// RecordReportAccess inserts an audit row in report_access_log.
+func (r *Repo) RecordReportAccess(ctx context.Context, entry domain.ReportAccessLog) error {
+	at := entry.At
+	if at.IsZero() {
+		at = time.Now().UTC()
+	}
+	_, err := r.pool.Exec(ctx, `
+		INSERT INTO report_access_log (admin_id, session_id, view, at)
+		VALUES ($1, $2, $3, $4)`,
+		entry.AdminID, entry.SessionID, entry.View.String(), at.UTC(),
+	)
+	if err != nil {
+		return fmt.Errorf("record report access: %w", err)
+	}
+	return nil
+}
+
+// ListReportAccessLogs returns audit entries for sessionID (or all if sessionID is empty), newest first.
+func (r *Repo) ListReportAccessLogs(ctx context.Context, sessionID string) ([]domain.ReportAccessLog, error) {
+	var (
+		rows pgx.Rows
+		err  error
+	)
+	if sessionID != "" {
+		rows, err = r.pool.Query(ctx, `
+			SELECT id, admin_id, session_id, view, at
+			FROM report_access_log
+			WHERE session_id = $1
+			ORDER BY at DESC, id DESC`, sessionID)
+	} else {
+		rows, err = r.pool.Query(ctx, `
+			SELECT id, admin_id, session_id, view, at
+			FROM report_access_log
+			ORDER BY at DESC, id DESC`)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list report access logs: %w", err)
+	}
+	defer rows.Close()
+
+	var out []domain.ReportAccessLog
+	for rows.Next() {
+		var (
+			e       domain.ReportAccessLog
+			viewStr string
+		)
+		if err := rows.Scan(&e.ID, &e.AdminID, &e.SessionID, &viewStr, &e.At); err != nil {
+			return nil, fmt.Errorf("scan report access log: %w", err)
+		}
+		e.View = domain.ParseReportView(viewStr)
+		e.At = e.At.UTC()
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
 type scanner interface {
 	Scan(dest ...any) error
 }
