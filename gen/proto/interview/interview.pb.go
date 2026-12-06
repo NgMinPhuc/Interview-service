@@ -73,6 +73,59 @@ func (SessionStatus) EnumDescriptor() ([]byte, []int) {
 	return file_interview_interview_proto_rawDescGZIP(), []int{0}
 }
 
+// ReportView selects the role-scoped projection of a SessionReport.
+type ReportView int32
+
+const (
+	ReportView_REPORT_VIEW_UNSPECIFIED ReportView = 0
+	ReportView_REPORT_VIEW_USER        ReportView = 1
+	ReportView_REPORT_VIEW_ADMIN       ReportView = 2
+	ReportView_REPORT_VIEW_RECRUITER   ReportView = 3
+)
+
+// Enum value maps for ReportView.
+var (
+	ReportView_name = map[int32]string{
+		0: "REPORT_VIEW_UNSPECIFIED",
+		1: "REPORT_VIEW_USER",
+		2: "REPORT_VIEW_ADMIN",
+		3: "REPORT_VIEW_RECRUITER",
+	}
+	ReportView_value = map[string]int32{
+		"REPORT_VIEW_UNSPECIFIED": 0,
+		"REPORT_VIEW_USER":        1,
+		"REPORT_VIEW_ADMIN":       2,
+		"REPORT_VIEW_RECRUITER":   3,
+	}
+)
+
+func (x ReportView) Enum() *ReportView {
+	p := new(ReportView)
+	*p = x
+	return p
+}
+
+func (x ReportView) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReportView) Descriptor() protoreflect.EnumDescriptor {
+	return file_interview_interview_proto_enumTypes[1].Descriptor()
+}
+
+func (ReportView) Type() protoreflect.EnumType {
+	return &file_interview_interview_proto_enumTypes[1]
+}
+
+func (x ReportView) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReportView.Descriptor instead.
+func (ReportView) EnumDescriptor() ([]byte, []int) {
+	return file_interview_interview_proto_rawDescGZIP(), []int{1}
+}
+
 // QuestionPrompt represents a grounded interview question presented to the candidate.
 type QuestionPrompt struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -330,18 +383,22 @@ func (x *SkillScoreSummary) GetTurnsAsked() int32 {
 
 // SessionSummary provides metadata and headline metrics for an interview session in list views.
 type SessionSummary struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	CvId          string                 `protobuf:"bytes,2,opt,name=cv_id,json=cvId,proto3" json:"cv_id,omitempty"`
-	JdId          string                 `protobuf:"bytes,3,opt,name=jd_id,json=jdId,proto3" json:"jd_id,omitempty"`
-	TargetLevel   common.SkillLevel      `protobuf:"varint,4,opt,name=target_level,json=targetLevel,proto3,enum=common.SkillLevel" json:"target_level,omitempty"`
-	Status        SessionStatus          `protobuf:"varint,5,opt,name=status,proto3,enum=interview.SessionStatus" json:"status,omitempty"`
-	TurnCount     int32                  `protobuf:"varint,6,opt,name=turn_count,json=turnCount,proto3" json:"turn_count,omitempty"`
-	OverallScore  float64                `protobuf:"fixed64,7,opt,name=overall_score,json=overallScore,proto3" json:"overall_score,omitempty"`
-	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	CompletedAt   *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	SessionId        string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	CvId             string                 `protobuf:"bytes,2,opt,name=cv_id,json=cvId,proto3" json:"cv_id,omitempty"`
+	JdId             string                 `protobuf:"bytes,3,opt,name=jd_id,json=jdId,proto3" json:"jd_id,omitempty"`
+	TargetLevel      common.SkillLevel      `protobuf:"varint,4,opt,name=target_level,json=targetLevel,proto3,enum=common.SkillLevel" json:"target_level,omitempty"`
+	Status           SessionStatus          `protobuf:"varint,5,opt,name=status,proto3,enum=interview.SessionStatus" json:"status,omitempty"`
+	TurnCount        int32                  `protobuf:"varint,6,opt,name=turn_count,json=turnCount,proto3" json:"turn_count,omitempty"`
+	OverallScore     float64                `protobuf:"fixed64,7,opt,name=overall_score,json=overallScore,proto3" json:"overall_score,omitempty"`
+	StartedAt        *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	CompletedAt      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	UserAdvice       string                 `protobuf:"bytes,10,opt,name=user_advice,json=userAdvice,proto3" json:"user_advice,omitempty"`
+	RecruiterSummary string                 `protobuf:"bytes,11,opt,name=recruiter_summary,json=recruiterSummary,proto3" json:"recruiter_summary,omitempty"`
+	AdminNotes       string                 `protobuf:"bytes,12,opt,name=admin_notes,json=adminNotes,proto3" json:"admin_notes,omitempty"`
+	Disclaimer       string                 `protobuf:"bytes,13,opt,name=disclaimer,proto3" json:"disclaimer,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SessionSummary) Reset() {
@@ -437,19 +494,51 @@ func (x *SessionSummary) GetCompletedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *SessionSummary) GetUserAdvice() string {
+	if x != nil {
+		return x.UserAdvice
+	}
+	return ""
+}
+
+func (x *SessionSummary) GetRecruiterSummary() string {
+	if x != nil {
+		return x.RecruiterSummary
+	}
+	return ""
+}
+
+func (x *SessionSummary) GetAdminNotes() string {
+	if x != nil {
+		return x.AdminNotes
+	}
+	return ""
+}
+
+func (x *SessionSummary) GetDisclaimer() string {
+	if x != nil {
+		return x.Disclaimer
+	}
+	return ""
+}
+
 // SessionReport contains the comprehensive post-interview evaluation and study recommendations.
 type SessionReport struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	Status        SessionStatus          `protobuf:"varint,2,opt,name=status,proto3,enum=interview.SessionStatus" json:"status,omitempty"`
-	TargetLevel   common.SkillLevel      `protobuf:"varint,3,opt,name=target_level,json=targetLevel,proto3,enum=common.SkillLevel" json:"target_level,omitempty"`
-	OverallScore  float64                `protobuf:"fixed64,4,opt,name=overall_score,json=overallScore,proto3" json:"overall_score,omitempty"`
-	Skills        []*common.SkillReport  `protobuf:"bytes,6,rep,name=skills,proto3" json:"skills,omitempty"`
-	OutOfKbSkills []*common.SkillRef     `protobuf:"bytes,7,rep,name=out_of_kb_skills,json=outOfKbSkills,proto3" json:"out_of_kb_skills,omitempty"`
-	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	CompletedAt   *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	SessionId        string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Status           SessionStatus          `protobuf:"varint,2,opt,name=status,proto3,enum=interview.SessionStatus" json:"status,omitempty"`
+	TargetLevel      common.SkillLevel      `protobuf:"varint,3,opt,name=target_level,json=targetLevel,proto3,enum=common.SkillLevel" json:"target_level,omitempty"`
+	OverallScore     float64                `protobuf:"fixed64,4,opt,name=overall_score,json=overallScore,proto3" json:"overall_score,omitempty"`
+	Skills           []*common.SkillReport  `protobuf:"bytes,6,rep,name=skills,proto3" json:"skills,omitempty"`
+	OutOfKbSkills    []*common.SkillRef     `protobuf:"bytes,7,rep,name=out_of_kb_skills,json=outOfKbSkills,proto3" json:"out_of_kb_skills,omitempty"`
+	StartedAt        *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	CompletedAt      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	UserAdvice       string                 `protobuf:"bytes,10,opt,name=user_advice,json=userAdvice,proto3" json:"user_advice,omitempty"`
+	RecruiterSummary string                 `protobuf:"bytes,11,opt,name=recruiter_summary,json=recruiterSummary,proto3" json:"recruiter_summary,omitempty"`
+	AdminNotes       string                 `protobuf:"bytes,12,opt,name=admin_notes,json=adminNotes,proto3" json:"admin_notes,omitempty"`
+	Disclaimer       string                 `protobuf:"bytes,13,opt,name=disclaimer,proto3" json:"disclaimer,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SessionReport) Reset() {
@@ -536,6 +625,34 @@ func (x *SessionReport) GetCompletedAt() *timestamppb.Timestamp {
 		return x.CompletedAt
 	}
 	return nil
+}
+
+func (x *SessionReport) GetUserAdvice() string {
+	if x != nil {
+		return x.UserAdvice
+	}
+	return ""
+}
+
+func (x *SessionReport) GetRecruiterSummary() string {
+	if x != nil {
+		return x.RecruiterSummary
+	}
+	return ""
+}
+
+func (x *SessionReport) GetAdminNotes() string {
+	if x != nil {
+		return x.AdminNotes
+	}
+	return ""
+}
+
+func (x *SessionReport) GetDisclaimer() string {
+	if x != nil {
+		return x.Disclaimer
+	}
+	return ""
 }
 
 type StartSessionRequest struct {
@@ -1380,6 +1497,222 @@ func (x *PurgeUserResponse) GetPurgedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+type AdminListSessionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Page          *common.PageRequest    `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
+	StatusFilter  *SessionStatus         `protobuf:"varint,3,opt,name=status_filter,json=statusFilter,proto3,enum=interview.SessionStatus,oneof" json:"status_filter,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdminListSessionsRequest) Reset() {
+	*x = AdminListSessionsRequest{}
+	mi := &file_interview_interview_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminListSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminListSessionsRequest) ProtoMessage() {}
+
+func (x *AdminListSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_interview_interview_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminListSessionsRequest.ProtoReflect.Descriptor instead.
+func (*AdminListSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_interview_interview_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *AdminListSessionsRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *AdminListSessionsRequest) GetPage() *common.PageRequest {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *AdminListSessionsRequest) GetStatusFilter() SessionStatus {
+	if x != nil && x.StatusFilter != nil {
+		return *x.StatusFilter
+	}
+	return SessionStatus_SESSION_STATUS_UNSPECIFIED
+}
+
+type AdminListSessionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sessions      []*SessionSummary      `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	Page          *common.PageResponse   `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdminListSessionsResponse) Reset() {
+	*x = AdminListSessionsResponse{}
+	mi := &file_interview_interview_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminListSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminListSessionsResponse) ProtoMessage() {}
+
+func (x *AdminListSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_interview_interview_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminListSessionsResponse.ProtoReflect.Descriptor instead.
+func (*AdminListSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_interview_interview_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *AdminListSessionsResponse) GetSessions() []*SessionSummary {
+	if x != nil {
+		return x.Sessions
+	}
+	return nil
+}
+
+func (x *AdminListSessionsResponse) GetPage() *common.PageResponse {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type AdminGetReportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	View          ReportView             `protobuf:"varint,2,opt,name=view,proto3,enum=interview.ReportView" json:"view,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdminGetReportRequest) Reset() {
+	*x = AdminGetReportRequest{}
+	mi := &file_interview_interview_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminGetReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminGetReportRequest) ProtoMessage() {}
+
+func (x *AdminGetReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_interview_interview_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminGetReportRequest.ProtoReflect.Descriptor instead.
+func (*AdminGetReportRequest) Descriptor() ([]byte, []int) {
+	return file_interview_interview_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *AdminGetReportRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *AdminGetReportRequest) GetView() ReportView {
+	if x != nil {
+		return x.View
+	}
+	return ReportView_REPORT_VIEW_UNSPECIFIED
+}
+
+type AdminGetReportResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Report        *SessionReport         `protobuf:"bytes,1,opt,name=report,proto3" json:"report,omitempty"`
+	View          ReportView             `protobuf:"varint,2,opt,name=view,proto3,enum=interview.ReportView" json:"view,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdminGetReportResponse) Reset() {
+	*x = AdminGetReportResponse{}
+	mi := &file_interview_interview_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminGetReportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminGetReportResponse) ProtoMessage() {}
+
+func (x *AdminGetReportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_interview_interview_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminGetReportResponse.ProtoReflect.Descriptor instead.
+func (*AdminGetReportResponse) Descriptor() ([]byte, []int) {
+	return file_interview_interview_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *AdminGetReportResponse) GetReport() *SessionReport {
+	if x != nil {
+		return x.Report
+	}
+	return nil
+}
+
+func (x *AdminGetReportResponse) GetView() ReportView {
+	if x != nil {
+		return x.View
+	}
+	return ReportView_REPORT_VIEW_UNSPECIFIED
+}
+
 var File_interview_interview_proto protoreflect.FileDescriptor
 
 const file_interview_interview_proto_rawDesc = "" +
@@ -1411,7 +1744,7 @@ const file_interview_interview_proto_rawDesc = "" +
 	"skill_name\x18\x02 \x01(\tR\tskillName\x12(\n" +
 	"\x05score\x18\x03 \x01(\v2\x12.common.SkillScoreR\x05score\x12\x1f\n" +
 	"\vturns_asked\x18\x04 \x01(\x05R\n" +
-	"turnsAsked\"\x80\x03\n" +
+	"turnsAsked\"\x8f\x04\n" +
 	"\x0eSessionSummary\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x13\n" +
@@ -1424,7 +1757,16 @@ const file_interview_interview_proto_rawDesc = "" +
 	"\roverall_score\x18\a \x01(\x01R\foverallScore\x129\n" +
 	"\n" +
 	"started_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12=\n" +
-	"\fcompleted_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\"\xad\x03\n" +
+	"\fcompleted_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\x12\x1f\n" +
+	"\vuser_advice\x18\n" +
+	" \x01(\tR\n" +
+	"userAdvice\x12+\n" +
+	"\x11recruiter_summary\x18\v \x01(\tR\x10recruiterSummary\x12\x1f\n" +
+	"\vadmin_notes\x18\f \x01(\tR\n" +
+	"adminNotes\x12\x1e\n" +
+	"\n" +
+	"disclaimer\x18\r \x01(\tR\n" +
+	"disclaimer\"\xbc\x04\n" +
 	"\rSessionReport\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x120\n" +
@@ -1435,7 +1777,16 @@ const file_interview_interview_proto_rawDesc = "" +
 	"\x10out_of_kb_skills\x18\a \x03(\v2\x10.common.SkillRefR\routOfKbSkills\x129\n" +
 	"\n" +
 	"started_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12=\n" +
-	"\fcompleted_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAtJ\x04\b\x05\x10\x06R\asummary\"d\n" +
+	"\fcompleted_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\x12\x1f\n" +
+	"\vuser_advice\x18\n" +
+	" \x01(\tR\n" +
+	"userAdvice\x12+\n" +
+	"\x11recruiter_summary\x18\v \x01(\tR\x10recruiterSummary\x12\x1f\n" +
+	"\vadmin_notes\x18\f \x01(\tR\n" +
+	"adminNotes\x12\x1e\n" +
+	"\n" +
+	"disclaimer\x18\r \x01(\tR\n" +
+	"disclaimerJ\x04\b\x05\x10\x06R\asummary\"d\n" +
 	"\x13StartSessionRequest\x12\x13\n" +
 	"\x05cv_id\x18\x01 \x01(\tR\x04cvId\x12\x13\n" +
 	"\x05jd_id\x18\x02 \x01(\tR\x04jdIdJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\ftarget_levelR\tmax_turns\"\xe4\x02\n" +
@@ -1505,11 +1856,32 @@ const file_interview_interview_proto_rawDesc = "" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"w\n" +
 	"\x11PurgeUserResponse\x12)\n" +
 	"\x10deleted_sessions\x18\x01 \x01(\x05R\x0fdeletedSessions\x127\n" +
-	"\tpurged_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bpurgedAt*h\n" +
+	"\tpurged_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bpurgedAt\"\xb2\x01\n" +
+	"\x18AdminListSessionsRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12'\n" +
+	"\x04page\x18\x02 \x01(\v2\x13.common.PageRequestR\x04page\x12B\n" +
+	"\rstatus_filter\x18\x03 \x01(\x0e2\x18.interview.SessionStatusH\x00R\fstatusFilter\x88\x01\x01B\x10\n" +
+	"\x0e_status_filter\"|\n" +
+	"\x19AdminListSessionsResponse\x125\n" +
+	"\bsessions\x18\x01 \x03(\v2\x19.interview.SessionSummaryR\bsessions\x12(\n" +
+	"\x04page\x18\x02 \x01(\v2\x14.common.PageResponseR\x04page\"a\n" +
+	"\x15AdminGetReportRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12)\n" +
+	"\x04view\x18\x02 \x01(\x0e2\x15.interview.ReportViewR\x04view\"u\n" +
+	"\x16AdminGetReportResponse\x120\n" +
+	"\x06report\x18\x01 \x01(\v2\x18.interview.SessionReportR\x06report\x12)\n" +
+	"\x04view\x18\x02 \x01(\x0e2\x15.interview.ReportViewR\x04view*h\n" +
 	"\rSessionStatus\x12\x1e\n" +
 	"\x1aSESSION_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15SESSION_STATUS_ACTIVE\x10\x01\x12\x1c\n" +
-	"\x18SESSION_STATUS_COMPLETED\x10\x022\xab\x04\n" +
+	"\x18SESSION_STATUS_COMPLETED\x10\x02*q\n" +
+	"\n" +
+	"ReportView\x12\x1b\n" +
+	"\x17REPORT_VIEW_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10REPORT_VIEW_USER\x10\x01\x12\x15\n" +
+	"\x11REPORT_VIEW_ADMIN\x10\x02\x12\x19\n" +
+	"\x15REPORT_VIEW_RECRUITER\x10\x032\xe2\x05\n" +
 	"\x10InterviewService\x12O\n" +
 	"\fStartSession\x12\x1e.interview.StartSessionRequest\x1a\x1f.interview.StartSessionResponse\x12O\n" +
 	"\fSubmitAnswer\x12\x1e.interview.SubmitAnswerRequest\x1a\x1f.interview.SubmitAnswerResponse\x12I\n" +
@@ -1519,7 +1891,9 @@ const file_interview_interview_proto_rawDesc = "" +
 	"GetSession\x12\x1c.interview.GetSessionRequest\x1a\x1d.interview.GetSessionResponse\x12F\n" +
 	"\tGetReport\x12\x1b.interview.GetReportRequest\x1a\x1c.interview.GetReportResponse\x12O\n" +
 	"\fListSessions\x12\x1e.interview.ListSessionsRequest\x1a\x1f.interview.ListSessionsResponse\x12F\n" +
-	"\tPurgeUser\x12\x1b.interview.PurgeUserRequest\x1a\x1c.interview.PurgeUserResponseB\x9f\x01\n" +
+	"\tPurgeUser\x12\x1b.interview.PurgeUserRequest\x1a\x1c.interview.PurgeUserResponse\x12^\n" +
+	"\x11AdminListSessions\x12#.interview.AdminListSessionsRequest\x1a$.interview.AdminListSessionsResponse\x12U\n" +
+	"\x0eAdminGetReport\x12 .interview.AdminGetReportRequest\x1a!.interview.AdminGetReportResponseB\x9f\x01\n" +
 	"\rcom.interviewB\x0eInterviewProtoP\x01Z:github.com/NgMinPhuc/Interview-service/gen/proto/interview\xa2\x02\x03IXX\xaa\x02\tInterview\xca\x02\tInterview\xe2\x02\x15Interview\\GPBMetadata\xea\x02\tInterviewb\x06proto3"
 
 var (
@@ -1534,102 +1908,118 @@ func file_interview_interview_proto_rawDescGZIP() []byte {
 	return file_interview_interview_proto_rawDescData
 }
 
-var file_interview_interview_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_interview_interview_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_interview_interview_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_interview_interview_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_interview_interview_proto_goTypes = []any{
-	(SessionStatus)(0),            // 0: interview.SessionStatus
-	(*QuestionPrompt)(nil),        // 1: interview.QuestionPrompt
-	(*TurnGrading)(nil),           // 2: interview.TurnGrading
-	(*SkillScoreSummary)(nil),     // 3: interview.SkillScoreSummary
-	(*SessionSummary)(nil),        // 4: interview.SessionSummary
-	(*SessionReport)(nil),         // 5: interview.SessionReport
-	(*StartSessionRequest)(nil),   // 6: interview.StartSessionRequest
-	(*StartSessionResponse)(nil),  // 7: interview.StartSessionResponse
-	(*SubmitAnswerRequest)(nil),   // 8: interview.SubmitAnswerRequest
-	(*SubmitAnswerResponse)(nil),  // 9: interview.SubmitAnswerResponse
-	(*EndSessionRequest)(nil),     // 10: interview.EndSessionRequest
-	(*EndSessionResponse)(nil),    // 11: interview.EndSessionResponse
-	(*GetSessionRequest)(nil),     // 12: interview.GetSessionRequest
-	(*GetSessionResponse)(nil),    // 13: interview.GetSessionResponse
-	(*GetReportRequest)(nil),      // 14: interview.GetReportRequest
-	(*GetReportResponse)(nil),     // 15: interview.GetReportResponse
-	(*ListSessionsRequest)(nil),   // 16: interview.ListSessionsRequest
-	(*ListSessionsResponse)(nil),  // 17: interview.ListSessionsResponse
-	(*PurgeUserRequest)(nil),      // 18: interview.PurgeUserRequest
-	(*PurgeUserResponse)(nil),     // 19: interview.PurgeUserResponse
-	(common.PolicyAction)(0),      // 20: common.PolicyAction
-	(*common.ChunkRef)(nil),       // 21: common.ChunkRef
-	(*common.NuggetEvidence)(nil), // 22: common.NuggetEvidence
-	(*common.SkillScore)(nil),     // 23: common.SkillScore
-	(common.GuardVerdict)(0),      // 24: common.GuardVerdict
-	(common.SkillLevel)(0),        // 25: common.SkillLevel
-	(*timestamppb.Timestamp)(nil), // 26: google.protobuf.Timestamp
-	(*common.SkillReport)(nil),    // 27: common.SkillReport
-	(*common.SkillRef)(nil),       // 28: common.SkillRef
-	(*common.PageRequest)(nil),    // 29: common.PageRequest
-	(*common.PageResponse)(nil),   // 30: common.PageResponse
+	(SessionStatus)(0),                // 0: interview.SessionStatus
+	(ReportView)(0),                   // 1: interview.ReportView
+	(*QuestionPrompt)(nil),            // 2: interview.QuestionPrompt
+	(*TurnGrading)(nil),               // 3: interview.TurnGrading
+	(*SkillScoreSummary)(nil),         // 4: interview.SkillScoreSummary
+	(*SessionSummary)(nil),            // 5: interview.SessionSummary
+	(*SessionReport)(nil),             // 6: interview.SessionReport
+	(*StartSessionRequest)(nil),       // 7: interview.StartSessionRequest
+	(*StartSessionResponse)(nil),      // 8: interview.StartSessionResponse
+	(*SubmitAnswerRequest)(nil),       // 9: interview.SubmitAnswerRequest
+	(*SubmitAnswerResponse)(nil),      // 10: interview.SubmitAnswerResponse
+	(*EndSessionRequest)(nil),         // 11: interview.EndSessionRequest
+	(*EndSessionResponse)(nil),        // 12: interview.EndSessionResponse
+	(*GetSessionRequest)(nil),         // 13: interview.GetSessionRequest
+	(*GetSessionResponse)(nil),        // 14: interview.GetSessionResponse
+	(*GetReportRequest)(nil),          // 15: interview.GetReportRequest
+	(*GetReportResponse)(nil),         // 16: interview.GetReportResponse
+	(*ListSessionsRequest)(nil),       // 17: interview.ListSessionsRequest
+	(*ListSessionsResponse)(nil),      // 18: interview.ListSessionsResponse
+	(*PurgeUserRequest)(nil),          // 19: interview.PurgeUserRequest
+	(*PurgeUserResponse)(nil),         // 20: interview.PurgeUserResponse
+	(*AdminListSessionsRequest)(nil),  // 21: interview.AdminListSessionsRequest
+	(*AdminListSessionsResponse)(nil), // 22: interview.AdminListSessionsResponse
+	(*AdminGetReportRequest)(nil),     // 23: interview.AdminGetReportRequest
+	(*AdminGetReportResponse)(nil),    // 24: interview.AdminGetReportResponse
+	(common.PolicyAction)(0),          // 25: common.PolicyAction
+	(*common.ChunkRef)(nil),           // 26: common.ChunkRef
+	(*common.NuggetEvidence)(nil),     // 27: common.NuggetEvidence
+	(*common.SkillScore)(nil),         // 28: common.SkillScore
+	(common.GuardVerdict)(0),          // 29: common.GuardVerdict
+	(common.SkillLevel)(0),            // 30: common.SkillLevel
+	(*timestamppb.Timestamp)(nil),     // 31: google.protobuf.Timestamp
+	(*common.SkillReport)(nil),        // 32: common.SkillReport
+	(*common.SkillRef)(nil),           // 33: common.SkillRef
+	(*common.PageRequest)(nil),        // 34: common.PageRequest
+	(*common.PageResponse)(nil),       // 35: common.PageResponse
 }
 var file_interview_interview_proto_depIdxs = []int32{
-	20, // 0: interview.QuestionPrompt.policy_action:type_name -> common.PolicyAction
-	21, // 1: interview.QuestionPrompt.sources:type_name -> common.ChunkRef
-	22, // 2: interview.TurnGrading.nuggets:type_name -> common.NuggetEvidence
-	21, // 3: interview.TurnGrading.retrieved_sources:type_name -> common.ChunkRef
-	23, // 4: interview.TurnGrading.updated_score:type_name -> common.SkillScore
-	24, // 5: interview.TurnGrading.guard_verdict:type_name -> common.GuardVerdict
-	23, // 6: interview.SkillScoreSummary.score:type_name -> common.SkillScore
-	25, // 7: interview.SessionSummary.target_level:type_name -> common.SkillLevel
+	25, // 0: interview.QuestionPrompt.policy_action:type_name -> common.PolicyAction
+	26, // 1: interview.QuestionPrompt.sources:type_name -> common.ChunkRef
+	27, // 2: interview.TurnGrading.nuggets:type_name -> common.NuggetEvidence
+	26, // 3: interview.TurnGrading.retrieved_sources:type_name -> common.ChunkRef
+	28, // 4: interview.TurnGrading.updated_score:type_name -> common.SkillScore
+	29, // 5: interview.TurnGrading.guard_verdict:type_name -> common.GuardVerdict
+	28, // 6: interview.SkillScoreSummary.score:type_name -> common.SkillScore
+	30, // 7: interview.SessionSummary.target_level:type_name -> common.SkillLevel
 	0,  // 8: interview.SessionSummary.status:type_name -> interview.SessionStatus
-	26, // 9: interview.SessionSummary.started_at:type_name -> google.protobuf.Timestamp
-	26, // 10: interview.SessionSummary.completed_at:type_name -> google.protobuf.Timestamp
+	31, // 9: interview.SessionSummary.started_at:type_name -> google.protobuf.Timestamp
+	31, // 10: interview.SessionSummary.completed_at:type_name -> google.protobuf.Timestamp
 	0,  // 11: interview.SessionReport.status:type_name -> interview.SessionStatus
-	25, // 12: interview.SessionReport.target_level:type_name -> common.SkillLevel
-	27, // 13: interview.SessionReport.skills:type_name -> common.SkillReport
-	28, // 14: interview.SessionReport.out_of_kb_skills:type_name -> common.SkillRef
-	26, // 15: interview.SessionReport.started_at:type_name -> google.protobuf.Timestamp
-	26, // 16: interview.SessionReport.completed_at:type_name -> google.protobuf.Timestamp
+	30, // 12: interview.SessionReport.target_level:type_name -> common.SkillLevel
+	32, // 13: interview.SessionReport.skills:type_name -> common.SkillReport
+	33, // 14: interview.SessionReport.out_of_kb_skills:type_name -> common.SkillRef
+	31, // 15: interview.SessionReport.started_at:type_name -> google.protobuf.Timestamp
+	31, // 16: interview.SessionReport.completed_at:type_name -> google.protobuf.Timestamp
 	0,  // 17: interview.StartSessionResponse.status:type_name -> interview.SessionStatus
-	1,  // 18: interview.StartSessionResponse.first_question:type_name -> interview.QuestionPrompt
-	3,  // 19: interview.StartSessionResponse.initial_scores:type_name -> interview.SkillScoreSummary
-	28, // 20: interview.StartSessionResponse.out_of_kb_skills:type_name -> common.SkillRef
-	26, // 21: interview.StartSessionResponse.started_at:type_name -> google.protobuf.Timestamp
+	2,  // 18: interview.StartSessionResponse.first_question:type_name -> interview.QuestionPrompt
+	4,  // 19: interview.StartSessionResponse.initial_scores:type_name -> interview.SkillScoreSummary
+	33, // 20: interview.StartSessionResponse.out_of_kb_skills:type_name -> common.SkillRef
+	31, // 21: interview.StartSessionResponse.started_at:type_name -> google.protobuf.Timestamp
 	0,  // 22: interview.SubmitAnswerResponse.status:type_name -> interview.SessionStatus
-	24, // 23: interview.SubmitAnswerResponse.guard_verdict:type_name -> common.GuardVerdict
-	2,  // 24: interview.SubmitAnswerResponse.grading:type_name -> interview.TurnGrading
-	1,  // 25: interview.SubmitAnswerResponse.next_question:type_name -> interview.QuestionPrompt
-	3,  // 26: interview.SubmitAnswerResponse.skill_scores:type_name -> interview.SkillScoreSummary
-	5,  // 27: interview.EndSessionResponse.report:type_name -> interview.SessionReport
-	25, // 28: interview.GetSessionResponse.target_level:type_name -> common.SkillLevel
+	29, // 23: interview.SubmitAnswerResponse.guard_verdict:type_name -> common.GuardVerdict
+	3,  // 24: interview.SubmitAnswerResponse.grading:type_name -> interview.TurnGrading
+	2,  // 25: interview.SubmitAnswerResponse.next_question:type_name -> interview.QuestionPrompt
+	4,  // 26: interview.SubmitAnswerResponse.skill_scores:type_name -> interview.SkillScoreSummary
+	6,  // 27: interview.EndSessionResponse.report:type_name -> interview.SessionReport
+	30, // 28: interview.GetSessionResponse.target_level:type_name -> common.SkillLevel
 	0,  // 29: interview.GetSessionResponse.status:type_name -> interview.SessionStatus
-	1,  // 30: interview.GetSessionResponse.current_question:type_name -> interview.QuestionPrompt
-	3,  // 31: interview.GetSessionResponse.skill_scores:type_name -> interview.SkillScoreSummary
-	28, // 32: interview.GetSessionResponse.out_of_kb_skills:type_name -> common.SkillRef
-	26, // 33: interview.GetSessionResponse.started_at:type_name -> google.protobuf.Timestamp
-	26, // 34: interview.GetSessionResponse.completed_at:type_name -> google.protobuf.Timestamp
-	5,  // 35: interview.GetReportResponse.report:type_name -> interview.SessionReport
-	29, // 36: interview.ListSessionsRequest.page:type_name -> common.PageRequest
+	2,  // 30: interview.GetSessionResponse.current_question:type_name -> interview.QuestionPrompt
+	4,  // 31: interview.GetSessionResponse.skill_scores:type_name -> interview.SkillScoreSummary
+	33, // 32: interview.GetSessionResponse.out_of_kb_skills:type_name -> common.SkillRef
+	31, // 33: interview.GetSessionResponse.started_at:type_name -> google.protobuf.Timestamp
+	31, // 34: interview.GetSessionResponse.completed_at:type_name -> google.protobuf.Timestamp
+	6,  // 35: interview.GetReportResponse.report:type_name -> interview.SessionReport
+	34, // 36: interview.ListSessionsRequest.page:type_name -> common.PageRequest
 	0,  // 37: interview.ListSessionsRequest.status_filter:type_name -> interview.SessionStatus
-	4,  // 38: interview.ListSessionsResponse.sessions:type_name -> interview.SessionSummary
-	30, // 39: interview.ListSessionsResponse.page:type_name -> common.PageResponse
-	26, // 40: interview.PurgeUserResponse.purged_at:type_name -> google.protobuf.Timestamp
-	6,  // 41: interview.InterviewService.StartSession:input_type -> interview.StartSessionRequest
-	8,  // 42: interview.InterviewService.SubmitAnswer:input_type -> interview.SubmitAnswerRequest
-	10, // 43: interview.InterviewService.EndSession:input_type -> interview.EndSessionRequest
-	12, // 44: interview.InterviewService.GetSession:input_type -> interview.GetSessionRequest
-	14, // 45: interview.InterviewService.GetReport:input_type -> interview.GetReportRequest
-	16, // 46: interview.InterviewService.ListSessions:input_type -> interview.ListSessionsRequest
-	18, // 47: interview.InterviewService.PurgeUser:input_type -> interview.PurgeUserRequest
-	7,  // 48: interview.InterviewService.StartSession:output_type -> interview.StartSessionResponse
-	9,  // 49: interview.InterviewService.SubmitAnswer:output_type -> interview.SubmitAnswerResponse
-	11, // 50: interview.InterviewService.EndSession:output_type -> interview.EndSessionResponse
-	13, // 51: interview.InterviewService.GetSession:output_type -> interview.GetSessionResponse
-	15, // 52: interview.InterviewService.GetReport:output_type -> interview.GetReportResponse
-	17, // 53: interview.InterviewService.ListSessions:output_type -> interview.ListSessionsResponse
-	19, // 54: interview.InterviewService.PurgeUser:output_type -> interview.PurgeUserResponse
-	48, // [48:55] is the sub-list for method output_type
-	41, // [41:48] is the sub-list for method input_type
-	41, // [41:41] is the sub-list for extension type_name
-	41, // [41:41] is the sub-list for extension extendee
-	0,  // [0:41] is the sub-list for field type_name
+	5,  // 38: interview.ListSessionsResponse.sessions:type_name -> interview.SessionSummary
+	35, // 39: interview.ListSessionsResponse.page:type_name -> common.PageResponse
+	31, // 40: interview.PurgeUserResponse.purged_at:type_name -> google.protobuf.Timestamp
+	34, // 41: interview.AdminListSessionsRequest.page:type_name -> common.PageRequest
+	0,  // 42: interview.AdminListSessionsRequest.status_filter:type_name -> interview.SessionStatus
+	5,  // 43: interview.AdminListSessionsResponse.sessions:type_name -> interview.SessionSummary
+	35, // 44: interview.AdminListSessionsResponse.page:type_name -> common.PageResponse
+	1,  // 45: interview.AdminGetReportRequest.view:type_name -> interview.ReportView
+	6,  // 46: interview.AdminGetReportResponse.report:type_name -> interview.SessionReport
+	1,  // 47: interview.AdminGetReportResponse.view:type_name -> interview.ReportView
+	7,  // 48: interview.InterviewService.StartSession:input_type -> interview.StartSessionRequest
+	9,  // 49: interview.InterviewService.SubmitAnswer:input_type -> interview.SubmitAnswerRequest
+	11, // 50: interview.InterviewService.EndSession:input_type -> interview.EndSessionRequest
+	13, // 51: interview.InterviewService.GetSession:input_type -> interview.GetSessionRequest
+	15, // 52: interview.InterviewService.GetReport:input_type -> interview.GetReportRequest
+	17, // 53: interview.InterviewService.ListSessions:input_type -> interview.ListSessionsRequest
+	19, // 54: interview.InterviewService.PurgeUser:input_type -> interview.PurgeUserRequest
+	21, // 55: interview.InterviewService.AdminListSessions:input_type -> interview.AdminListSessionsRequest
+	23, // 56: interview.InterviewService.AdminGetReport:input_type -> interview.AdminGetReportRequest
+	8,  // 57: interview.InterviewService.StartSession:output_type -> interview.StartSessionResponse
+	10, // 58: interview.InterviewService.SubmitAnswer:output_type -> interview.SubmitAnswerResponse
+	12, // 59: interview.InterviewService.EndSession:output_type -> interview.EndSessionResponse
+	14, // 60: interview.InterviewService.GetSession:output_type -> interview.GetSessionResponse
+	16, // 61: interview.InterviewService.GetReport:output_type -> interview.GetReportResponse
+	18, // 62: interview.InterviewService.ListSessions:output_type -> interview.ListSessionsResponse
+	20, // 63: interview.InterviewService.PurgeUser:output_type -> interview.PurgeUserResponse
+	22, // 64: interview.InterviewService.AdminListSessions:output_type -> interview.AdminListSessionsResponse
+	24, // 65: interview.InterviewService.AdminGetReport:output_type -> interview.AdminGetReportResponse
+	57, // [57:66] is the sub-list for method output_type
+	48, // [48:57] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_interview_interview_proto_init() }
@@ -1638,13 +2028,14 @@ func file_interview_interview_proto_init() {
 		return
 	}
 	file_interview_interview_proto_msgTypes[15].OneofWrappers = []any{}
+	file_interview_interview_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_interview_interview_proto_rawDesc), len(file_interview_interview_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   19,
+			NumEnums:      2,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

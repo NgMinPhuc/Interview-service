@@ -155,12 +155,16 @@ func toProtoSessionReport(r domain.Report) *interviewpb.SessionReport {
 		})
 	}
 	out := &interviewpb.SessionReport{
-		SessionId:     r.SessionID,
-		Status:        interviewpb.SessionStatus(r.Status),
-		TargetLevel:   commonpb.SkillLevel(r.TargetLevel),
-		OverallScore:  r.OverallScore,
-		Skills:        skills,
-		OutOfKbSkills: toProtoSkillRefs(r.OutOfKBSkills),
+		SessionId:        r.SessionID,
+		Status:           interviewpb.SessionStatus(r.Status),
+		TargetLevel:      commonpb.SkillLevel(r.TargetLevel),
+		OverallScore:     r.OverallScore,
+		Skills:           skills,
+		OutOfKbSkills:    toProtoSkillRefs(r.OutOfKBSkills),
+		UserAdvice:       r.UserAdvice,
+		RecruiterSummary: r.RecruiterSummary,
+		AdminNotes:       r.AdminNotes,
+		Disclaimer:       r.Disclaimer,
 	}
 	if !r.StartedAt.IsZero() {
 		out.StartedAt = timestamppb.New(r.StartedAt)

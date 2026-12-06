@@ -15,10 +15,11 @@ import (
 
 // Repo is an in-memory implementation of application.SessionRepo.
 type Repo struct {
-	mu       sync.RWMutex
-	sessions map[string]domain.Session
-	turns    map[string][]domain.Turn // sessionID -> turns
-	reports  map[string]domain.Report // sessionID -> report
+	mu         sync.RWMutex
+	sessions   map[string]domain.Session
+	turns      map[string][]domain.Turn // sessionID -> turns
+	reports    map[string]domain.Report // sessionID -> report
+	accessLogs []domain.ReportAccessLog
 }
 
 // NewRepo constructs an empty in-memory SessionRepo.
@@ -256,6 +257,33 @@ func (r *Repo) PurgeUser(_ context.Context, userID string) (int32, error) {
 		}
 	}
 	return deleted, nil
+}
+
+func (r *Repo) RecordReportAccess(_ context.Context, entry domain.ReportAccessLog) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	entry.ID = int64(len(r.accessLogs) + 1)
+	entry.At = entry.At.UTC()
+	r.accessLogs = append(r.accessLogs, entry)
+	return nil
+}
+
+func (r *Repo) ListReportAccessLogs(_ context.Context, sessionID string) ([]domain.ReportAccessLog, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var out []domain.ReportAccessLog
+	for _, e := range r.accessLogs {
+		if sessionID == "" || e.SessionID == sessionID {
+			out = append(out, e)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].At.Equal(out[j].At) {
+			return out[i].At.After(out[j].At)
+		}
+		return out[i].ID > out[j].ID
+	})
+	return out, nil
 }
 
 func cloneSession(s domain.Session) domain.Session {

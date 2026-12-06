@@ -16,6 +16,14 @@ enum SessionStatus {
   SESSION_STATUS_COMPLETED = 2;
 }
 
+// ReportView selects the role-scoped projection of a SessionReport.
+enum ReportView {
+  REPORT_VIEW_UNSPECIFIED = 0;
+  REPORT_VIEW_USER = 1;
+  REPORT_VIEW_ADMIN = 2;
+  REPORT_VIEW_RECRUITER = 3;
+}
+
 // QuestionPrompt represents a grounded interview question presented to the candidate.
 message QuestionPrompt {
   string question_id = 1;
@@ -59,6 +67,10 @@ message SessionSummary {
   double overall_score = 7;
   google.protobuf.Timestamp started_at = 8;
   google.protobuf.Timestamp completed_at = 9;
+  string user_advice = 10;
+  string recruiter_summary = 11;
+  string admin_notes = 12;
+  string disclaimer = 13;
 }
 
 // SessionReport contains the comprehensive post-interview evaluation and study recommendations.
@@ -73,6 +85,10 @@ message SessionReport {
   repeated common.SkillRef out_of_kb_skills = 7;
   google.protobuf.Timestamp started_at = 8;
   google.protobuf.Timestamp completed_at = 9;
+  string user_advice = 10;
+  string recruiter_summary = 11;
+  string admin_notes = 12;
+  string disclaimer = 13;
 }
 
 // InterviewService orchestrates adaptive technical interview sessions and reporting.
@@ -91,6 +107,10 @@ service InterviewService {
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
   // PurgeUser deletes all interview sessions and related data for a deleted user account.
   rpc PurgeUser(PurgeUserRequest) returns (PurgeUserResponse);
+  // AdminListSessions returns a paginated list of interview sessions for a given user (ADMIN role only).
+  rpc AdminListSessions(AdminListSessionsRequest) returns (AdminListSessionsResponse);
+  // AdminGetReport retrieves a role-scoped view of a session report and records an audit log entry (ADMIN role only).
+  rpc AdminGetReport(AdminGetReportRequest) returns (AdminGetReportResponse);
 }
 
 message StartSessionRequest {
@@ -179,4 +199,25 @@ message PurgeUserRequest {
 message PurgeUserResponse {
   int32 deleted_sessions = 1;
   google.protobuf.Timestamp purged_at = 2;
+}
+
+message AdminListSessionsRequest {
+  string user_id = 1;
+  common.PageRequest page = 2;
+  optional SessionStatus status_filter = 3;
+}
+
+message AdminListSessionsResponse {
+  repeated SessionSummary sessions = 1;
+  common.PageResponse page = 2;
+}
+
+message AdminGetReportRequest {
+  string session_id = 1;
+  ReportView view = 2;
+}
+
+message AdminGetReportResponse {
+  SessionReport report = 1;
+  ReportView view = 2;
 }

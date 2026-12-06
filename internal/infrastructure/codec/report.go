@@ -78,12 +78,16 @@ func ToProtoReport(r domain.Report) *interviewpb.SessionReport {
 		outOfKB = append(outOfKB, &commonpb.SkillRef{SkillId: sk.SkillID, Name: sk.Name})
 	}
 	pb := &interviewpb.SessionReport{
-		SessionId:     r.SessionID,
-		Status:        interviewpb.SessionStatus(r.Status),
-		TargetLevel:   commonpb.SkillLevel(r.TargetLevel),
-		OverallScore:  r.OverallScore,
-		Skills:        skills,
-		OutOfKbSkills: outOfKB,
+		SessionId:        r.SessionID,
+		Status:           interviewpb.SessionStatus(r.Status),
+		TargetLevel:      commonpb.SkillLevel(r.TargetLevel),
+		OverallScore:     r.OverallScore,
+		Skills:           skills,
+		OutOfKbSkills:    outOfKB,
+		UserAdvice:       r.UserAdvice,
+		RecruiterSummary: r.RecruiterSummary,
+		AdminNotes:       r.AdminNotes,
+		Disclaimer:       r.Disclaimer,
 	}
 	if !r.StartedAt.IsZero() {
 		pb.StartedAt = timestamppb.New(r.StartedAt)
@@ -145,13 +149,17 @@ func FromProtoReport(pb *interviewpb.SessionReport, raw []byte) domain.Report {
 		outOfKB = append(outOfKB, domain.SkillRef{SkillID: sk.GetSkillId(), Name: sk.GetName()})
 	}
 	rep := domain.Report{
-		SessionID:     pb.GetSessionId(),
-		Status:        domain.SessionStatus(pb.GetStatus()),
-		TargetLevel:   domain.SkillLevel(pb.GetTargetLevel()),
-		OverallScore:  pb.GetOverallScore(),
-		Skills:        skills,
-		OutOfKBSkills: outOfKB,
-		Payload:       raw,
+		SessionID:        pb.GetSessionId(),
+		Status:           domain.SessionStatus(pb.GetStatus()),
+		TargetLevel:      domain.SkillLevel(pb.GetTargetLevel()),
+		OverallScore:     pb.GetOverallScore(),
+		Skills:           skills,
+		OutOfKBSkills:    outOfKB,
+		UserAdvice:       pb.GetUserAdvice(),
+		RecruiterSummary: pb.GetRecruiterSummary(),
+		AdminNotes:       pb.GetAdminNotes(),
+		Disclaimer:       pb.GetDisclaimer(),
+		Payload:          raw,
 	}
 	if pb.GetStartedAt() != nil {
 		rep.StartedAt = pb.GetStartedAt().AsTime().UTC()
