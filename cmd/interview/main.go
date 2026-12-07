@@ -121,15 +121,15 @@ func run(args []string) error {
 }
 
 func serve(ctx context.Context, cfg config.Config, log *slog.Logger, repo application.SessionRepo, closers *[]func()) error {
-	aiClient, err := buildAI(cfg, log, closers)
+	verifier, svcTokens, err := buildAuth(cfg, log, closers)
+	if err != nil {
+		return err
+	}
+	aiClient, err := buildAI(cfg, svcTokens, log, closers)
 	if err != nil {
 		return err
 	}
 	cvClient, err := buildCV(cfg, log, closers)
-	if err != nil {
-		return err
-	}
-	verifier, svcTokens, err := buildAuth(cfg, log, closers)
 	if err != nil {
 		return err
 	}
@@ -212,12 +212,12 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, repo applic
 	return nil
 }
 
-func buildAI(cfg config.Config, log *slog.Logger, closers *[]func()) (application.AIClient, error) {
+func buildAI(cfg config.Config, svcTokens application.ServiceTokenProvider, log *slog.Logger, closers *[]func()) (application.AIClient, error) {
 	if cfg.AIFake {
 		log.Warn("AI_FAKE=true: using deterministic fake AI adapter")
 		return &aifake.Client{Delay: cfg.AIFakeDelay}, nil
 	}
-	conn, err := grpcutil.Dial(cfg.AIGRPCAddr, cfg.UpstreamTLS)
+	conn, err := grpcutil.DialWithServiceToken(cfg.AIGRPCAddr, cfg.UpstreamTLS, svcTokens)
 	if err != nil {
 		return nil, err
 	}
