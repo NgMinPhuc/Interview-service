@@ -430,3 +430,54 @@ func TestRetryPendingEvidenceSkipsWithoutServiceToken(t *testing.T) {
 		t.Fatalf("expected retry skipped without service token; synced=%d pushed=%d", synced, cv.PushedCount())
 	}
 }
+
+func TestStartSessionNoFirstQuestionDoesNotPersist(t *testing.T) {
+	tests := []struct {
+		name          string
+		outOfKBSkills []domain.SkillRef
+		wantMsg       string
+	}{
+		{
+			name: "out of KB skills listed",
+			outOfKBSkills: []domain.SkillRef{
+				{SkillID: "go", Name: "go"},
+				{SkillID: "concurrency", Name: "concurrency"},
+			},
+			wantMsg: "no questions available for skills: go, concurrency",
+		},
+		{
+			name:          "bank exhausted without out of KB skills",
+			outOfKBSkills: nil,
+			wantMsg:       "no questions available",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, repo, ai, _, _ := newTestService(t)
+			ai.base = &aifake.Client{
+				MaxTurns:              2,
+				ReturnNoFirstQuestion: true,
+				OutOfKBSkills:         tc.outOfKBSkills,
+			}
+
+			ctx := userCtx("user-no-q")
+			_, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+			if !errors.Is(err, domain.ErrNoQuestionsAvailable) {
+				t.Fatalf("expected ErrNoQuestionsAvailable, got %v", err)
+			}
+			var de *domain.Error
+			if !errors.As(err, &de) || de.Message != tc.wantMsg {
+				t.Fatalf("expected domain error message %q, got %v", tc.wantMsg, err)
+			}
+
+			list, listErr := repo.ListSessions(ctx, "user-no-q", application.ListSessionsFilter{PageSize: 10})
+			if listErr != nil {
+				t.Fatalf("ListSessions: %v", listErr)
+			}
+			if len(list.Sessions) != 0 {
+				t.Fatalf("expected no session persisted, got %d", len(list.Sessions))
+			}
+		})
+	}
+}

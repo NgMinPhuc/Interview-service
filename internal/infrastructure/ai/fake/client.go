@@ -18,8 +18,10 @@ import (
 
 // Client is a deterministic fake AIClient.
 type Client struct {
-	Delay    time.Duration
-	MaxTurns int32 // defaults to 3 if <= 0
+	Delay                 time.Duration
+	MaxTurns              int32 // defaults to 3 if <= 0
+	ReturnNoFirstQuestion bool
+	OutOfKBSkills         []domain.SkillRef
 }
 
 type fakeCard struct {
@@ -85,6 +87,12 @@ func (c *Client) wait(ctx context.Context) error {
 func (c *Client) InitSession(ctx context.Context, req application.AIInitSessionReq) (application.AIInitSessionResp, error) {
 	if err := c.wait(ctx); err != nil {
 		return application.AIInitSessionResp{}, err
+	}
+	if c.ReturnNoFirstQuestion {
+		return application.AIInitSessionResp{
+			SchemaVersion: 1,
+			OutOfKBSkills: append([]domain.SkillRef(nil), c.OutOfKBSkills...),
+		}, nil
 	}
 	maxT := c.maxTurns(req.MaxTurns)
 	card := fakeBank[0]
