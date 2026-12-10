@@ -1,0 +1,483 @@
+package application_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/NgMinPhuc/Interview-service/internal/application"
+	"github.com/NgMinPhuc/Interview-service/internal/domain"
+	aifake "github.com/NgMinPhuc/Interview-service/internal/infrastructure/ai/fake"
+	"github.com/NgMinPhuc/Interview-service/internal/infrastructure/auth"
+	"github.com/NgMinPhuc/Interview-service/internal/infrastructure/codec"
+	cvfake "github.com/NgMinPhuc/Interview-service/internal/infrastructure/cv/fake"
+	"github.com/NgMinPhuc/Interview-service/internal/infrastructure/memory"
+)
+
+type fixedClock struct{ t time.Time }
+
+func (c *fixedClock) Now() time.Time { return c.t }
+
+type seqID struct{ n atomic.Int64 }
+
+func (s *seqID) NewID() string { return fmt.Sprintf("id-%04d", s.n.Add(1)) }
+
+type interceptAI struct {
+	base            application.AIClient
+	initCalls       atomic.Int32
+	turnCalls       atomic.Int32
+	lastPrevCards   []string
+	conductTurnHook func(ctx context.Context, req application.AIConductTurnReq) (application.AIConductTurnResp, error)
+	buildReportHook func(ctx context.Context, req application.AIBuildReportReq) (application.AIBuildReportResp, error)
+}
+
+func (i *interceptAI) InitSession(ctx context.Context, req application.AIInitSessionReq) (application.AIInitSessionResp, error) {
+	i.initCalls.Add(1)
+	i.lastPrevCards = append([]string{}, req.PreviouslyAskedCardIDs...)
+	return i.base.InitSession(ctx, req)
+}
+
+func (i *interceptAI) ConductTurn(ctx context.Context, req application.AIConductTurnReq) (application.AIConductTurnResp, error) {
+	i.turnCalls.Add(1)
+	if i.conductTurnHook != nil {
+		return i.conductTurnHook(ctx, req)
+	}
+	return i.base.ConductTurn(ctx, req)
+}
+
+func (i *interceptAI) BuildReport(ctx context.Context, req application.AIBuildReportReq) (application.AIBuildReportResp, error) {
+	if i.buildReportHook != nil {
+		return i.buildReportHook(ctx, req)
+	}
+	return i.base.BuildReport(ctx, req)
+}
+
+const serviceToken = "dev:interview-service:SERVICE"
+
+func userCtx(userID string, roles ...domain.Role) context.Context {
+	if len(roles) == 0 {
+		roles = []domain.Role{domain.RoleCandidate}
+	}
+	return application.WithPrincipal(context.Background(), application.Principal{
+		UserID:   userID,
+		Roles:    roles,
+		RawToken: "jwt-" + userID,
+	})
+}
+
+func newTestService(t *testing.T) (*application.Service, *memory.Repo, *interceptAI, *cvfake.Client, *fixedClock) {
+	t.Helper()
+	repo := memory.NewRepo()
+	ai := &interceptAI{base: &aifake.Client{MaxTurns: 2}}
+	cv := &cvfake.Client{}
+	clk := &fixedClock{t: time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)}
+	opt := application.DefaultOptions()
+	opt.TurnTimeout = 200 * time.Millisecond
+
+	svc, err := application.NewService(application.Deps{
+		Repo:          repo,
+		AI:            ai,
+		CV:            cv,
+		ServiceTokens: auth.FakeServiceTokenProvider{},
+		ReportCodec:   codec.ProtoReportCodec{},
+		Clock:         clk,
+		IDs:           &seqID{},
+	}, opt)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	return svc, repo, ai, cv, clk
+}
+
+func TestStartSubmitIdempotencyGuardBlockAndAutoEnd(t *testing.T) {
+	svc, repo, ai, cv, _ := newTestService(t)
+	ctx := userCtx("user-1")
+
+	// Start session 1.
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	if err != nil {
+		t.Fatalf("StartSession: %v", err)
+	}
+	sessID := startRes.Session.ID
+	if startRes.Session.Status != domain.SessionStatusActive || startRes.Session.CurrentQuestion == nil {
+		t.Fatalf("expected active session with first question")
+	}
+
+	// Guard block: answer too short -> turn stored, turn_count NOT incremented.
+	guardRes, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sessID,
+		RequestID:  "req-guard",
+		AnswerText: "ok",
+	})
+	if err != nil {
+		t.Fatalf("SubmitAnswer guard: %v", err)
+	}
+	if guardRes.GuardVerdict != domain.GuardVerdictTooShort {
+		t.Fatalf("expected TOO_SHORT, got %v", guardRes.GuardVerdict)
+	}
+	sAfterGuard, _ := repo.GetSession(ctx, sessID)
+	if sAfterGuard.TurnCount != 0 {
+		t.Fatalf("guard block must not increment turn_count, got %d", sAfterGuard.TurnCount)
+	}
+
+	// Turn 1 valid answer.
+	res1, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sessID,
+		RequestID:  "req-1",
+		AnswerText: "Go multiplexes goroutines (G) onto OS threads (M) via logical processors (P) with work stealing.",
+	})
+	if err != nil {
+		t.Fatalf("SubmitAnswer #1: %v", err)
+	}
+	if res1.GuardVerdict != domain.GuardVerdictPass || res1.IsCompleted {
+		t.Fatalf("unexpected turn 1 result: %+v", res1)
+	}
+	callsBeforeRetry := ai.turnCalls.Load()
+
+	// Idempotent retry with same request_id -> returns stored result without calling AI again.
+	res1Retry, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sessID,
+		RequestID:  "req-1",
+		AnswerText: "Go multiplexes goroutines (G) onto OS threads (M) via logical processors (P) with work stealing.",
+	})
+	if err != nil {
+		t.Fatalf("SubmitAnswer #1 retry: %v", err)
+	}
+	if ai.turnCalls.Load() != callsBeforeRetry {
+		t.Fatalf("idempotent retry must not re-invoke AI")
+	}
+	if res1Retry.NextQuestion == nil || res1Retry.NextQuestion.QuestionID != res1.NextQuestion.QuestionID {
+		t.Fatalf("idempotent retry returned different result: %+v vs %+v", res1Retry, res1)
+	}
+
+	// Report not ready while active.
+	if _, err := svc.GetReport(ctx, sessID); !errors.Is(err, domain.ErrReportNotReady) {
+		t.Fatalf("expected ErrReportNotReady, got %v", err)
+	}
+
+	// Turn 2 (max_turns=2) -> session_finished triggers automatic EndSession + CV PushSessionEvidence.
+	res2, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sessID,
+		RequestID:  "req-2",
+		AnswerText: "GIN indexes JSONB/arrays/full-text while B-Tree handles equality and range scans.",
+	})
+	if err != nil {
+		t.Fatalf("SubmitAnswer #2: %v", err)
+	}
+	if !res2.IsCompleted || res2.Status != domain.SessionStatusCompleted {
+		t.Fatalf("expected session auto-completed, got %+v", res2)
+	}
+	if cv.PushedCount() != 1 {
+		t.Fatalf("expected 1 PushSessionEvidence call, got %d", cv.PushedCount())
+	}
+	if len(cv.PushedTokens) != 1 || cv.PushedTokens[0] != serviceToken {
+		t.Fatalf("auto-End must push with the service token, got %v", cv.PushedTokens)
+	}
+
+	// Report is now available (projected to USER view).
+	rep, err := svc.GetReport(ctx, sessID)
+	if err != nil {
+		t.Fatalf("GetReport: %v", err)
+	}
+	if rep.SessionID != sessID || len(rep.Skills) == 0 || rep.Disclaimer == "" {
+		t.Fatalf("unexpected report: %+v", rep)
+	}
+	storedRep, err := repo.GetReport(ctx, sessID)
+	if err != nil || len(storedRep.Payload) == 0 {
+		t.Fatalf("expected persisted report payload, err=%v len=%d", err, len(storedRep.Payload))
+	}
+
+	// Second session for same user passes previously asked card IDs to AI InitSession.
+	if _, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"}); err != nil {
+		t.Fatalf("StartSession #2: %v", err)
+	}
+	if len(ai.lastPrevCards) == 0 {
+		t.Fatalf("expected previously asked card IDs passed to AI InitSession")
+	}
+}
+
+func TestSubmitAnswerAITimeoutPreservesState(t *testing.T) {
+	svc, repo, ai, _, _ := newTestService(t)
+	ctx := userCtx("user-1")
+
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	if err != nil {
+		t.Fatalf("StartSession: %v", err)
+	}
+	before, _ := repo.GetSession(ctx, startRes.Session.ID)
+
+	ai.conductTurnHook = func(_ context.Context, _ application.AIConductTurnReq) (application.AIConductTurnResp, error) {
+		return application.AIConductTurnResp{}, domain.ErrAITimeout
+	}
+
+	_, err = svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  startRes.Session.ID,
+		RequestID:  "req-timeout",
+		AnswerText: "Detailed answer that triggers AI timeout.",
+	})
+	if !errors.Is(err, domain.ErrAITimeout) {
+		t.Fatalf("expected ErrAITimeout, got %v", err)
+	}
+
+	after, _ := repo.GetSession(ctx, startRes.Session.ID)
+	if after.StateVersion != before.StateVersion || after.TurnCount != before.TurnCount {
+		t.Fatalf("AI timeout mutated session state: before=%+v after=%+v", before, after)
+	}
+}
+
+func TestSubmitAnswerCASConflict(t *testing.T) {
+	svc, repo, ai, _, _ := newTestService(t)
+	ctx := userCtx("user-1")
+
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	if err != nil {
+		t.Fatalf("StartSession: %v", err)
+	}
+	sessID := startRes.Session.ID
+
+	// Simulate concurrent writer bumping state_version while AI ConductTurn is in flight.
+	ai.conductTurnHook = func(c context.Context, req application.AIConductTurnReq) (application.AIConductTurnResp, error) {
+		cur, _ := repo.GetSession(c, sessID)
+		cur.StateVersion++
+		_ = repo.SaveTurnAndSession(c, 1, cur, domain.Turn{SessionID: sessID, RequestID: "concurrent"})
+		return ai.base.ConductTurn(c, req)
+	}
+
+	_, err = svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sessID,
+		RequestID:  "req-cas",
+		AnswerText: "Valid answer hitting CAS conflict.",
+	})
+	if !errors.Is(err, domain.ErrStateConflict) {
+		t.Fatalf("expected ErrStateConflict, got %v", err)
+	}
+}
+
+func TestEndSessionEvidencePendingAndRetryWorker(t *testing.T) {
+	svc, repo, _, cv, clk := newTestService(t)
+	ctx := userCtx("user-1")
+
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	if err != nil {
+		t.Fatalf("StartSession: %v", err)
+	}
+	sessID := startRes.Session.ID
+
+	// Inject CV failure on EndSession.
+	cv.PushErr = domain.ErrCVUnavailable
+	if _, err := svc.EndSession(ctx, application.EndSessionInput{SessionID: sessID, Reason: "done"}); err != nil {
+		t.Fatalf("EndSession should still succeed when CV push fails: %v", err)
+	}
+	sess, _ := repo.GetSession(ctx, sessID)
+	if !sess.EvidencePending {
+		t.Fatalf("expected evidence_pending=true after CV failure")
+	}
+
+	// Clear CV failure and run background retry worker once.
+	cv.PushErr = nil
+	clk.t = clk.t.Add(time.Hour) // past the retry backoff
+	synced := svc.RetryPendingEvidence(context.Background())
+	if synced != 1 {
+		t.Fatalf("expected 1 synced session, got %d", synced)
+	}
+	sess, _ = repo.GetSession(ctx, sessID)
+	if sess.EvidencePending {
+		t.Fatalf("expected evidence_pending=false after retry")
+	}
+	if len(cv.PushedTokens) != 1 || cv.PushedTokens[0] != "dev:interview-service:SERVICE" {
+		t.Fatalf("expected service token forwarded on retry, got %v", cv.PushedTokens)
+	}
+}
+
+func TestListSessionsPaginationAndPurgeUserRBAC(t *testing.T) {
+	svc, _, _, _, clk := newTestService(t)
+	ctx := userCtx("user-1")
+
+	for i := 0; i < 3; i++ {
+		clk.t = clk.t.Add(time.Minute)
+		if _, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"}); err != nil {
+			t.Fatalf("StartSession %d: %v", i, err)
+		}
+	}
+
+	page1, err := svc.ListSessions(ctx, application.ListSessionsInput{PageSize: 2})
+	if err != nil {
+		t.Fatalf("ListSessions page 1: %v", err)
+	}
+	if len(page1.Sessions) != 2 || page1.NextPageToken == "" || page1.TotalSize != 3 {
+		t.Fatalf("unexpected page 1: %+v", page1)
+	}
+	page2, err := svc.ListSessions(ctx, application.ListSessionsInput{PageSize: 2, PageToken: page1.NextPageToken})
+	if err != nil {
+		t.Fatalf("ListSessions page 2: %v", err)
+	}
+	if len(page2.Sessions) != 1 || page2.NextPageToken != "" {
+		t.Fatalf("unexpected page 2: %+v", page2)
+	}
+
+	// Candidate cannot call PurgeUser.
+	if _, err := svc.PurgeUser(ctx, "user-1"); !errors.Is(err, domain.ErrPermissionDenied) {
+		t.Fatalf("expected ErrPermissionDenied for candidate PurgeUser, got %v", err)
+	}
+
+	// SERVICE role can call PurgeUser (and second call is idempotent returning 0).
+	svcCtx := userCtx("identity-service", domain.RoleService)
+	res, err := svc.PurgeUser(svcCtx, "user-1")
+	if err != nil || res.DeletedSessions != 3 {
+		t.Fatalf("PurgeUser failed: %+v %v", res, err)
+	}
+	res2, err := svc.PurgeUser(svcCtx, "user-1")
+	if err != nil || res2.DeletedSessions != 0 {
+		t.Fatalf("idempotent PurgeUser failed: %+v %v", res2, err)
+	}
+}
+
+func TestSubmitAnswerAutoEndFailureRecoversOnIdempotentRetry(t *testing.T) {
+	svc, repo, ai, cv, _ := newTestService(t)
+	ctx := userCtx("user-1")
+
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	if err != nil {
+		t.Fatalf("StartSession: %v", err)
+	}
+	sid := startRes.Session.ID
+
+	// Turn 1 succeeds normally.
+	if _, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sid,
+		RequestID:  "req-1",
+		AnswerText: "Go multiplexes goroutines onto OS threads via GMP.",
+	}); err != nil {
+		t.Fatalf("SubmitAnswer #1: %v", err)
+	}
+
+	// Turn 2 is the final turn (MaxTurns=2), but BuildReport transiently fails.
+	ai.buildReportHook = func(_ context.Context, _ application.AIBuildReportReq) (application.AIBuildReportResp, error) {
+		return application.AIBuildReportResp{}, domain.ErrAIUnavailable
+	}
+	if _, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sid,
+		RequestID:  "req-final",
+		AnswerText: "GIN indexes JSONB and arrays while B-Tree handles range queries.",
+	}); !errors.Is(err, domain.ErrAIUnavailable) {
+		t.Fatalf("expected ErrAIUnavailable from auto-End, got %v", err)
+	}
+	sessAfterFail, _ := repo.GetSession(ctx, sid)
+	if !sessAfterFail.IsActive() {
+		t.Fatalf("expected session to still be ACTIVE after BuildReport failure")
+	}
+	turnCallsBeforeRetry := ai.turnCalls.Load()
+
+	// Clear transient BuildReport failure and retry SubmitAnswer with the same request_id.
+	ai.buildReportHook = nil
+	retryRes, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sid,
+		RequestID:  "req-final",
+		AnswerText: "GIN indexes JSONB and arrays while B-Tree handles range queries.",
+	})
+	if err != nil {
+		t.Fatalf("idempotent retry of final turn failed: %v", err)
+	}
+	if ai.turnCalls.Load() != turnCallsBeforeRetry {
+		t.Fatalf("idempotent retry must not re-invoke AI ConductTurn")
+	}
+	if !retryRes.IsCompleted || retryRes.Status != domain.SessionStatusCompleted {
+		t.Fatalf("expected completed result on retry, got %+v", retryRes)
+	}
+	sessFinal, _ := repo.GetSession(ctx, sid)
+	if !sessFinal.IsCompleted() {
+		t.Fatalf("expected session COMPLETED after retry recovery")
+	}
+	if _, err := svc.GetReport(ctx, sid); err != nil {
+		t.Fatalf("expected report available after retry recovery: %v", err)
+	}
+	if cv.PushedCount() != 1 {
+		t.Fatalf("expected 1 CV evidence push after recovery, got %d", cv.PushedCount())
+	}
+}
+
+func TestRetryPendingEvidenceSkipsWithoutServiceToken(t *testing.T) {
+	repo := memory.NewRepo()
+	ai := &aifake.Client{MaxTurns: 2}
+	cv := &cvfake.Client{}
+	clk := &fixedClock{t: time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)}
+	svc, err := application.NewService(application.Deps{
+		Repo:        repo,
+		AI:          ai,
+		CV:          cv,
+		ReportCodec: codec.ProtoReportCodec{},
+		Clock:       clk,
+		IDs:         &seqID{},
+		// ServiceTokens intentionally nil; AllowUnauthenticatedEvidenceRetry defaults to false.
+	}, application.DefaultOptions())
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+
+	ctx := userCtx("user-1")
+	startRes, _ := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	cv.PushErr = domain.ErrCVUnavailable
+	if _, err := svc.EndSession(ctx, application.EndSessionInput{SessionID: startRes.Session.ID}); err != nil {
+		t.Fatalf("EndSession: %v", err)
+	}
+	cv.PushErr = nil
+
+	synced := svc.RetryPendingEvidence(context.Background())
+	if synced != 0 || cv.PushedCount() != 0 {
+		t.Fatalf("expected retry skipped without service token; synced=%d pushed=%d", synced, cv.PushedCount())
+	}
+}
+
+func TestStartSessionNoFirstQuestionDoesNotPersist(t *testing.T) {
+	tests := []struct {
+		name          string
+		outOfKBSkills []domain.SkillRef
+		wantMsg       string
+	}{
+		{
+			name: "out of KB skills listed",
+			outOfKBSkills: []domain.SkillRef{
+				{SkillID: "go", Name: "go"},
+				{SkillID: "concurrency", Name: "concurrency"},
+			},
+			wantMsg: "no questions available for skills: go, concurrency",
+		},
+		{
+			name:          "bank exhausted without out of KB skills",
+			outOfKBSkills: nil,
+			wantMsg:       "no questions available",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, repo, ai, _, _ := newTestService(t)
+			ai.base = &aifake.Client{
+				MaxTurns:              2,
+				ReturnNoFirstQuestion: true,
+				OutOfKBSkills:         tc.outOfKBSkills,
+			}
+
+			ctx := userCtx("user-no-q")
+			_, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+			if !errors.Is(err, domain.ErrNoQuestionsAvailable) {
+				t.Fatalf("expected ErrNoQuestionsAvailable, got %v", err)
+			}
+			var de *domain.Error
+			if !errors.As(err, &de) || de.Message != tc.wantMsg {
+				t.Fatalf("expected domain error message %q, got %v", tc.wantMsg, err)
+			}
+
+			list, listErr := repo.ListSessions(ctx, "user-no-q", application.ListSessionsFilter{PageSize: 10})
+			if listErr != nil {
+				t.Fatalf("ListSessions: %v", listErr)
+			}
+			if len(list.Sessions) != 0 {
+				t.Fatalf("expected no session persisted, got %d", len(list.Sessions))
+			}
+		})
+	}
+}
