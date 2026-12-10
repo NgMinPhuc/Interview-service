@@ -60,13 +60,16 @@ func (s *Service) StartSession(ctx context.Context, in StartSessionInput) (Start
 	if err != nil {
 		return StartSessionResult{}, fmt.Errorf("ai init session: %w", err)
 	}
+	if aiResp.FirstQuestion == nil {
+		return StartSessionResult{}, domain.NoQuestionsAvailable(aiResp.OutOfKBSkills)
+	}
 
 	now := s.clock.Now().UTC()
-	if aiResp.FirstQuestion != nil && aiResp.FirstQuestion.QuestionID == "" {
+	if aiResp.FirstQuestion.QuestionID == "" {
 		aiResp.FirstQuestion.QuestionID = s.ids.NewID()
 	}
 	askedCards := aiResp.AskedCardIDs
-	if aiResp.FirstQuestion != nil && aiResp.FirstQuestion.CardID != "" {
+	if aiResp.FirstQuestion.CardID != "" {
 		askedCards = domain.MergeAskedCardIDs(askedCards, []string{aiResp.FirstQuestion.CardID})
 	}
 

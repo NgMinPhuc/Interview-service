@@ -28,6 +28,7 @@ import (
 	interviewpb "github.com/NgMinPhuc/Interview-service/gen/proto/interview"
 	grpcapi "github.com/NgMinPhuc/Interview-service/internal/api/grpc"
 	"github.com/NgMinPhuc/Interview-service/internal/application"
+	"github.com/NgMinPhuc/Interview-service/internal/domain"
 	aifake "github.com/NgMinPhuc/Interview-service/internal/infrastructure/ai/fake"
 	"github.com/NgMinPhuc/Interview-service/internal/infrastructure/auth"
 	"github.com/NgMinPhuc/Interview-service/internal/infrastructure/codec"
@@ -44,6 +45,7 @@ type testHarness struct {
 	client interviewpb.InterviewServiceClient
 	health healthpb.HealthClient
 	priv   *rsa.PrivateKey
+	ai     *aifake.Client
 }
 
 func newBufconnHarness(t *testing.T) *testHarness {
@@ -64,9 +66,10 @@ func newBufconnHarness(t *testing.T) *testHarness {
 
 	verifier := auth.NewJWKSVerifier(staticJWKS{keys: []*identitypb.Jwk{jwk}}, auth.JWKSVerifierOptions{})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	fakeAI := &aifake.Client{MaxTurns: 3}
 	svc, err := application.NewService(application.Deps{
 		Repo:        memory.NewRepo(),
-		AI:          &aifake.Client{MaxTurns: 3},
+		AI:          fakeAI,
 		CV:          &cvfake.Client{},
 		ReportCodec: codec.ProtoReportCodec{},
 		Clock:       system.Clock{},
@@ -100,6 +103,7 @@ func newBufconnHarness(t *testing.T) *testHarness {
 		client: interviewpb.NewInterviewServiceClient(conn),
 		health: healthpb.NewHealthClient(conn),
 		priv:   priv,
+		ai:     fakeAI,
 	}
 }
 
@@ -240,5 +244,35 @@ func TestAllSevenRPCsAndAuthInterceptor(t *testing.T) {
 	purgeResp, err := h.client.PurgeUser(ctxSvc, &interviewpb.PurgeUserRequest{UserId: "user-a"})
 	if err != nil || purgeResp.GetDeletedSessions() != 1 {
 		t.Fatalf("PurgeUser failed: %+v %v", purgeResp, err)
+	}
+}
+
+func TestStartSessionNoFirstQuestionReturnsFailedPrecondition(t *testing.T) {
+	h := newBufconnHarness(t)
+	h.ai.ReturnNoFirstQuestion = true
+	h.ai.OutOfKBSkills = []domain.SkillRef{
+		{SkillID: "go", Name: "go"},
+		{SkillID: "concurrency", Name: "concurrency"},
+	}
+
+	ctx := h.authCtx(t, "user-no-q", []string{"CANDIDATE"}, time.Now().Add(time.Hour))
+	_, err := h.client.StartSession(ctx, &interviewpb.StartSessionRequest{CvId: "cv-1", JdId: "jd-1"})
+	st, ok := status.FromError(err)
+	if !ok || st.Code() != codes.FailedPrecondition {
+		t.Fatalf("expected FailedPrecondition, got %v", err)
+	}
+	wantMsg := "no questions available for skills: go, concurrency"
+	if st.Message() != wantMsg {
+		t.Fatalf("expected message %q, got %q", wantMsg, st.Message())
+	}
+
+	listResp, err := h.client.ListSessions(ctx, &interviewpb.ListSessionsRequest{
+		Page: &commonpb.PageRequest{PageSize: 10},
+	})
+	if err != nil {
+		t.Fatalf("ListSessions failed: %v", err)
+	}
+	if len(listResp.GetSessions()) != 0 {
+		t.Fatalf("expected 0 persisted sessions, got %d", len(listResp.GetSessions()))
 	}
 }
