@@ -42,46 +42,11 @@ func (s *Service) AdminListSessions(ctx context.Context, in AdminListSessionsInp
 	if userID == "" {
 		return ListSessionsResult{}, domain.Invalid("user_id", "must not be empty")
 	}
-
-	size := in.PageSize
-	if size <= 0 {
-		size = defaultPageSize
-	}
-	if size > maxPageSize {
-		size = maxPageSize
-	}
-	var cursor *SessionCursor
-	if in.PageToken != "" {
-		c, err := decodePageToken(in.PageToken)
-		if err != nil {
-			return ListSessionsResult{}, domain.Invalid("page_token", "malformed cursor")
-		}
-		cursor = &c
-	}
-	statusFilter := in.StatusFilter
-	if statusFilter != nil && *statusFilter == domain.SessionStatusUnspecified {
-		statusFilter = nil
-	}
-
-	page, err := s.repo.ListSessions(ctx, userID, ListSessionsFilter{
-		PageSize:     size,
-		Cursor:       cursor,
-		StatusFilter: statusFilter,
+	return s.listSessionsForUser(ctx, userID, ListSessionsInput{
+		PageSize:     in.PageSize,
+		PageToken:    in.PageToken,
+		StatusFilter: in.StatusFilter,
 	})
-	if err != nil {
-		return ListSessionsResult{}, fmt.Errorf("admin list sessions: %w", err)
-	}
-
-	var nextToken string
-	if page.HasMore && len(page.Sessions) > 0 {
-		last := page.Sessions[len(page.Sessions)-1]
-		nextToken = encodePageToken(SessionCursor{StartedAt: last.StartedAt, ID: last.ID})
-	}
-	return ListSessionsResult{
-		Sessions:      page.Sessions,
-		NextPageToken: nextToken,
-		TotalSize:     page.TotalSize,
-	}, nil
 }
 
 // AdminGetReport retrieves a completed session's report projected for in.View

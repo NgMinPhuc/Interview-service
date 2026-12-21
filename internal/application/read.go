@@ -62,6 +62,10 @@ func (s *Service) ListSessions(ctx context.Context, in ListSessionsInput) (ListS
 	if err != nil {
 		return ListSessionsResult{}, err
 	}
+	return s.listSessionsForUser(ctx, p.UserID, in)
+}
+
+func (s *Service) listSessionsForUser(ctx context.Context, userID string, in ListSessionsInput) (ListSessionsResult, error) {
 	size := in.PageSize
 	if size <= 0 {
 		size = defaultPageSize
@@ -77,14 +81,15 @@ func (s *Service) ListSessions(ctx context.Context, in ListSessionsInput) (ListS
 		}
 		cursor = &c
 	}
-	if in.StatusFilter != nil && *in.StatusFilter == domain.SessionStatusUnspecified {
-		in.StatusFilter = nil
+	statusFilter := in.StatusFilter
+	if statusFilter != nil && *statusFilter == domain.SessionStatusUnspecified {
+		statusFilter = nil
 	}
 
-	page, err := s.repo.ListSessions(ctx, p.UserID, ListSessionsFilter{
+	page, err := s.repo.ListSessions(ctx, userID, ListSessionsFilter{
 		PageSize:     size,
 		Cursor:       cursor,
-		StatusFilter: in.StatusFilter,
+		StatusFilter: statusFilter,
 	})
 	if err != nil {
 		return ListSessionsResult{}, fmt.Errorf("list sessions: %w", err)

@@ -46,7 +46,6 @@ type Config struct {
 
 	EvidenceRetryInterval time.Duration
 	UpstreamTLS           bool
-	OTLPEndpoint          string
 }
 
 // Load reads configuration through getenv (os.Getenv in production) and
@@ -96,7 +95,6 @@ func Load(getenv func(string) string) (Config, error) {
 
 		EvidenceRetryInterval: l.dur("EVIDENCE_RETRY_INTERVAL", 30*time.Second),
 		UpstreamTLS:           l.boolean("UPSTREAM_TLS", false),
-		OTLPEndpoint:          l.str("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 	}
 
 	if err := c.LogLevel.UnmarshalText([]byte(l.str("LOG_LEVEL", "info"))); err != nil {
