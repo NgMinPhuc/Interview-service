@@ -143,10 +143,6 @@ func (r Report) Project(view ReportView) Report {
 	}
 
 	switch view {
-	case ReportViewUser:
-		out.RecruiterSummary = ""
-		out.AdminNotes = ""
-		out.Skills = cloneSkillReports(skills, true)
 	case ReportViewRecruiter:
 		out.UserAdvice = ""
 		out.AdminNotes = ""

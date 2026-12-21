@@ -21,37 +21,13 @@ import (
 // Every call forwards the caller's trace id (W3C traceparent) and, when present,
 // the caller's bearer JWT in the authorization metadata header.
 func Dial(target string, useTLS bool) (*grpc.ClientConn, error) {
-	creds := insecure.NewCredentials()
-	if useTLS {
-		creds = credentials.NewClientTLSFromCert(nil, "")
-	}
-	conn, err := grpc.NewClient(target,
-		grpc.WithTransportCredentials(creds),
-		grpc.WithChainUnaryInterceptor(unaryForward),
-		grpc.WithChainStreamInterceptor(streamForward),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("dial %s: %w", target, err)
-	}
-	return conn, nil
+	return dial(target, useTLS, unaryForward, streamForward)
 }
 
 // DialWithoutAuthForward creates a gRPC client that forwards traceparent only
 // (used for public Identity RPCs like GetJwks and IssueServiceToken).
 func DialWithoutAuthForward(target string, useTLS bool) (*grpc.ClientConn, error) {
-	creds := insecure.NewCredentials()
-	if useTLS {
-		creds = credentials.NewClientTLSFromCert(nil, "")
-	}
-	conn, err := grpc.NewClient(target,
-		grpc.WithTransportCredentials(creds),
-		grpc.WithChainUnaryInterceptor(unaryTraceOnly),
-		grpc.WithChainStreamInterceptor(streamTraceOnly),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("dial %s: %w", target, err)
-	}
-	return conn, nil
+	return dial(target, useTLS, unaryTraceOnly, streamTraceOnly)
 }
 
 // DialWithServiceToken creates a gRPC client that authenticates every call with
@@ -62,14 +38,18 @@ func DialWithServiceToken(target string, useTLS bool, tokens application.Service
 	if tokens == nil {
 		return Dial(target, useTLS)
 	}
+	return dial(target, useTLS, unaryServiceToken(tokens), streamServiceToken(tokens))
+}
+
+func dial(target string, useTLS bool, unary grpc.UnaryClientInterceptor, stream grpc.StreamClientInterceptor) (*grpc.ClientConn, error) {
 	creds := insecure.NewCredentials()
 	if useTLS {
 		creds = credentials.NewClientTLSFromCert(nil, "")
 	}
 	conn, err := grpc.NewClient(target,
 		grpc.WithTransportCredentials(creds),
-		grpc.WithChainUnaryInterceptor(unaryServiceToken(tokens)),
-		grpc.WithChainStreamInterceptor(streamServiceToken(tokens)),
+		grpc.WithChainUnaryInterceptor(unary),
+		grpc.WithChainStreamInterceptor(stream),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("dial %s: %w", target, err)
