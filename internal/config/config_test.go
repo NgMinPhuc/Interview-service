@@ -20,8 +20,8 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.GRPCAddr != ":8102" {
 		t.Fatalf("want :8102, got %s", cfg.GRPCAddr)
 	}
-	if cfg.AITurnTimeout != 15*time.Second {
-		t.Fatalf("want 15s turn timeout, got %v", cfg.AITurnTimeout)
+	if cfg.AITurnTimeout != 30*time.Second {
+		t.Fatalf("want 30s turn timeout, got %v", cfg.AITurnTimeout)
 	}
 	if cfg.IdentityGRPCAddr != "localhost:8101" || cfg.AIGRPCAddr != "localhost:8103" || cfg.CVGRPCAddr != "localhost:8104" {
 		t.Fatalf("unexpected default addrs: %+v", cfg)

@@ -228,6 +228,68 @@ func TestSubmitAnswerAITimeoutPreservesState(t *testing.T) {
 	}
 }
 
+func TestSubmitAnswerResubmitAfterAITimeout(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		retryReq string
+	}{
+		{name: "same_request_id", retryReq: "req-timeout-1"},
+		{name: "new_request_id", retryReq: "req-retry-2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, repo, ai, _, _ := newTestService(t)
+			ctx := userCtx("user-1")
+
+			startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+			if err != nil {
+				t.Fatalf("StartSession: %v", err)
+			}
+
+			ai.conductTurnHook = func(_ context.Context, _ application.AIConductTurnReq) (application.AIConductTurnResp, error) {
+				return application.AIConductTurnResp{}, domain.ErrAITimeout
+			}
+
+			_, err = svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+				SessionID:  startRes.Session.ID,
+				RequestID:  "req-timeout-1",
+				AnswerText: "Detailed answer that initially times out.",
+			})
+			if !errors.Is(err, domain.ErrAITimeout) {
+				t.Fatalf("expected ErrAITimeout, got %v", err)
+			}
+
+			// Verify no half-written turn was stored for the timed-out request.
+			if _, found, err := repo.GetTurnByRequestID(ctx, startRes.Session.ID, "req-timeout-1"); err != nil {
+				t.Fatalf("GetTurnByRequestID: %v", err)
+			} else if found {
+				t.Fatalf("expected no stored turn after AI timeout")
+			}
+
+			// Clear the timeout hook and resubmit the same question.
+			ai.conductTurnHook = nil
+			res, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+				SessionID:  startRes.Session.ID,
+				RequestID:  tc.retryReq,
+				AnswerText: "Detailed answer on retry.",
+			})
+			if err != nil {
+				t.Fatalf("resubmit after AI timeout failed: %v", err)
+			}
+			if res.SessionID != startRes.Session.ID {
+				t.Fatalf("unexpected session id %q", res.SessionID)
+			}
+
+			after, err := repo.GetSession(ctx, startRes.Session.ID)
+			if err != nil {
+				t.Fatalf("GetSession: %v", err)
+			}
+			if after.TurnCount != 1 {
+				t.Fatalf("expected TurnCount=1 after retry, got %d", after.TurnCount)
+			}
+		})
+	}
+}
+
 func TestSubmitAnswerCASConflict(t *testing.T) {
 	svc, repo, ai, _, _ := newTestService(t)
 	ctx := userCtx("user-1")
