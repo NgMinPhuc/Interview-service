@@ -30,7 +30,7 @@ type Options struct {
 func DefaultOptions() Options {
 	return Options{
 		InitTimeout:           15 * time.Second,
-		TurnTimeout:           15 * time.Second,
+		TurnTimeout:           30 * time.Second,
 		ReportTimeout:         30 * time.Second,
 		CVTimeout:             10 * time.Second,
 		EvidenceRetryInterval: 30 * time.Second,
