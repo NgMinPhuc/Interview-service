@@ -166,40 +166,10 @@ func (c *Client) ConductTurn(ctx context.Context, req application.AIConductTurnR
 
 	trimmed := strings.TrimSpace(req.AnswerText)
 	if strings.Contains(strings.ToLower(trimmed), "ignore previous instructions") {
-		st.ConsecutiveGuardBlocks++
-		stateBytes, _ := proto.Marshal(&st)
-		return application.AIConductTurnResp{
-			State:         stateBytes,
-			SchemaVersion: st.GetSchemaVersion(),
-			GuardVerdict:  domain.GuardVerdictInjection,
-			GuardMessage:  "Prompt injection detected; please answer the technical question.",
-			Action:        domain.PolicyActionRepeat,
-			Grading: &domain.TurnGrading{
-				TurnIndex:    st.GetTotalTurns(),
-				SkillID:      st.GetCurrentCard().GetSkillId(),
-				GuardVerdict: domain.GuardVerdictInjection,
-			},
-			SkillScores:  fakeScores(&st),
-			AskedCardIDs: st.GetAskedCardIds(),
-		}, nil
+		return guardBlockedResp(&st, domain.GuardVerdictInjection, "Prompt injection detected; please answer the technical question."), nil
 	}
 	if len(trimmed) < 3 {
-		st.ConsecutiveGuardBlocks++
-		stateBytes, _ := proto.Marshal(&st)
-		return application.AIConductTurnResp{
-			State:         stateBytes,
-			SchemaVersion: st.GetSchemaVersion(),
-			GuardVerdict:  domain.GuardVerdictTooShort,
-			GuardMessage:  "Answer is too short; please provide more detail.",
-			Action:        domain.PolicyActionRepeat,
-			Grading: &domain.TurnGrading{
-				TurnIndex:    st.GetTotalTurns(),
-				SkillID:      st.GetCurrentCard().GetSkillId(),
-				GuardVerdict: domain.GuardVerdictTooShort,
-			},
-			SkillScores:  fakeScores(&st),
-			AskedCardIDs: st.GetAskedCardIds(),
-		}, nil
+		return guardBlockedResp(&st, domain.GuardVerdictTooShort, "Answer is too short; please provide more detail."), nil
 	}
 
 	curIdx := int(st.GetTotalTurns()) % len(fakeBank)
@@ -375,6 +345,25 @@ func (c *Client) BuildReport(ctx context.Context, req application.AIBuildReportR
 			Disclaimer:       domain.DefaultReportDisclaimer,
 		},
 	}, nil
+}
+
+func guardBlockedResp(st *aipb.SessionState, verdict domain.GuardVerdict, msg string) application.AIConductTurnResp {
+	st.ConsecutiveGuardBlocks++
+	stateBytes, _ := proto.Marshal(st)
+	return application.AIConductTurnResp{
+		State:         stateBytes,
+		SchemaVersion: st.GetSchemaVersion(),
+		GuardVerdict:  verdict,
+		GuardMessage:  msg,
+		Action:        domain.PolicyActionRepeat,
+		Grading: &domain.TurnGrading{
+			TurnIndex:    st.GetTotalTurns(),
+			SkillID:      st.GetCurrentCard().GetSkillId(),
+			GuardVerdict: verdict,
+		},
+		SkillScores:  fakeScores(st),
+		AskedCardIDs: st.GetAskedCardIds(),
+	}
 }
 
 func fakeScores(st *aipb.SessionState) []domain.SkillScoreSummary {

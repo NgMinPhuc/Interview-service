@@ -44,61 +44,13 @@ func (ProtoReportCodec) UnmarshalReportRecord(b []byte) (domain.ReportRecord, er
 
 // ToProtoReport converts domain.Report to *interviewpb.SessionReport.
 func ToProtoReport(r domain.Report) *interviewpb.SessionReport {
-	skills := make([]*commonpb.SkillReport, 0, len(r.Skills))
-	for _, s := range r.Skills {
-		nuggets := make([]*commonpb.NuggetEvidence, 0, len(s.Nuggets))
-		for _, n := range s.Nuggets {
-			nuggets = append(nuggets, &commonpb.NuggetEvidence{
-				SkillId:    n.SkillID,
-				NuggetId:   n.NuggetID,
-				NuggetText: n.NuggetText,
-				Importance: commonpb.NuggetImportance(n.Importance),
-				Label:      commonpb.NuggetLabel(n.Label),
-				Quote:      n.Quote,
-				CardId:     n.CardID,
-				ChunkIds:   n.ChunkIDs,
-			})
-		}
-		materials := make([]*commonpb.ChunkRef, 0, len(s.StudyMaterials))
-		for _, c := range s.StudyMaterials {
-			materials = append(materials, &commonpb.ChunkRef{
-				ChunkId:       c.ChunkID,
-				DocumentId:    c.DocumentID,
-				DocumentTitle: c.DocumentTitle,
-				HeadingPath:   c.HeadingPath,
-				Text:          c.Text,
-				SkillIds:      c.SkillIDs,
-				SourceUrl:     c.SourceURL,
-				License:       c.License,
-				Attribution:   c.Attribution,
-			})
-		}
-		skills = append(skills, &commonpb.SkillReport{
-			SkillId:   s.SkillID,
-			SkillName: s.SkillName,
-			Score: &commonpb.SkillScore{
-				Mean:    s.Score.Mean,
-				CiLower: s.Score.CILower,
-				CiUpper: s.Score.CIUpper,
-				Alpha:   s.Score.Alpha,
-				Beta:    s.Score.Beta,
-			},
-			Nuggets:        nuggets,
-			StudyMaterials: materials,
-			TurnsAsked:     s.TurnsAsked,
-		})
-	}
-	outOfKB := make([]*commonpb.SkillRef, 0, len(r.OutOfKBSkills))
-	for _, sk := range r.OutOfKBSkills {
-		outOfKB = append(outOfKB, &commonpb.SkillRef{SkillId: sk.SkillID, Name: sk.Name})
-	}
 	pb := &interviewpb.SessionReport{
 		SessionId:        r.SessionID,
 		Status:           interviewpb.SessionStatus(r.Status),
 		TargetLevel:      commonpb.SkillLevel(r.TargetLevel),
 		OverallScore:     r.OverallScore,
-		Skills:           skills,
-		OutOfKbSkills:    outOfKB,
+		Skills:           toProtoSkillReports(r.Skills),
+		OutOfKbSkills:    toProtoSkillRefs(r.OutOfKBSkills),
 		UserAdvice:       r.UserAdvice,
 		RecruiterSummary: r.RecruiterSummary,
 		AdminNotes:       r.AdminNotes,
@@ -115,61 +67,13 @@ func ToProtoReport(r domain.Report) *interviewpb.SessionReport {
 
 // FromProtoReport converts *interviewpb.SessionReport to domain.Report.
 func FromProtoReport(pb *interviewpb.SessionReport, raw []byte) domain.Report {
-	skills := make([]domain.SkillReport, 0, len(pb.GetSkills()))
-	for _, s := range pb.GetSkills() {
-		nuggets := make([]domain.NuggetEvidence, 0, len(s.GetNuggets()))
-		for _, n := range s.GetNuggets() {
-			nuggets = append(nuggets, domain.NuggetEvidence{
-				SkillID:    n.GetSkillId(),
-				NuggetID:   n.GetNuggetId(),
-				NuggetText: n.GetNuggetText(),
-				Importance: domain.NuggetImportance(n.GetImportance()),
-				Label:      domain.NuggetLabel(n.GetLabel()),
-				Quote:      n.GetQuote(),
-				CardID:     n.GetCardId(),
-				ChunkIDs:   n.GetChunkIds(),
-			})
-		}
-		materials := make([]domain.ChunkRef, 0, len(s.GetStudyMaterials()))
-		for _, c := range s.GetStudyMaterials() {
-			materials = append(materials, domain.ChunkRef{
-				ChunkID:       c.GetChunkId(),
-				DocumentID:    c.GetDocumentId(),
-				DocumentTitle: c.GetDocumentTitle(),
-				HeadingPath:   c.GetHeadingPath(),
-				Text:          c.GetText(),
-				SkillIDs:      c.GetSkillIds(),
-				SourceURL:     c.GetSourceUrl(),
-				License:       c.GetLicense(),
-				Attribution:   c.GetAttribution(),
-			})
-		}
-		skills = append(skills, domain.SkillReport{
-			SkillID:   s.GetSkillId(),
-			SkillName: s.GetSkillName(),
-			Score: domain.SkillScore{
-				Mean:    s.GetScore().GetMean(),
-				CILower: s.GetScore().GetCiLower(),
-				CIUpper: s.GetScore().GetCiUpper(),
-				Alpha:   s.GetScore().GetAlpha(),
-				Beta:    s.GetScore().GetBeta(),
-			},
-			Nuggets:        nuggets,
-			StudyMaterials: materials,
-			TurnsAsked:     s.GetTurnsAsked(),
-		})
-	}
-	outOfKB := make([]domain.SkillRef, 0, len(pb.GetOutOfKbSkills()))
-	for _, sk := range pb.GetOutOfKbSkills() {
-		outOfKB = append(outOfKB, domain.SkillRef{SkillID: sk.GetSkillId(), Name: sk.GetName()})
-	}
 	rep := domain.Report{
 		SessionID:        pb.GetSessionId(),
 		Status:           domain.SessionStatus(pb.GetStatus()),
 		TargetLevel:      domain.SkillLevel(pb.GetTargetLevel()),
 		OverallScore:     pb.GetOverallScore(),
-		Skills:           skills,
-		OutOfKBSkills:    outOfKB,
+		Skills:           fromProtoSkillReports(pb.GetSkills()),
+		OutOfKBSkills:    fromProtoSkillRefs(pb.GetOutOfKbSkills()),
 		UserAdvice:       pb.GetUserAdvice(),
 		RecruiterSummary: pb.GetRecruiterSummary(),
 		AdminNotes:       pb.GetAdminNotes(),
@@ -187,8 +91,45 @@ func FromProtoReport(pb *interviewpb.SessionReport, raw []byte) domain.Report {
 
 // ToProtoReportRecord converts domain.ReportRecord to *aipb.ReportRecord.
 func ToProtoReportRecord(r domain.ReportRecord) *aipb.ReportRecord {
-	skills := make([]*commonpb.SkillReport, 0, len(r.Skills))
-	for _, s := range r.Skills {
+	return &aipb.ReportRecord{
+		SessionId:        r.SessionID,
+		OverallScore:     r.OverallScore,
+		JdFitScore:       r.JDFitScore,
+		SkillReports:     toProtoSkillReports(r.Skills),
+		OutOfKbSkills:    toProtoSkillRefs(r.OutOfKBSkills),
+		Strengths:        append([]string(nil), r.Strengths...),
+		CvContradictions: append([]string(nil), r.CVContradictions...),
+		TotalTurns:       r.TotalTurns,
+		UserAdvice:       r.UserAdvice,
+		RecruiterSummary: r.RecruiterSummary,
+		AdminNotes:       r.AdminNotes,
+		Disclaimer:       r.Disclaimer,
+		Trace:            append([]string(nil), r.Trace...),
+	}
+}
+
+// FromProtoReportRecord converts *aipb.ReportRecord to domain.ReportRecord.
+func FromProtoReportRecord(pb *aipb.ReportRecord) domain.ReportRecord {
+	return domain.ReportRecord{
+		SessionID:        pb.GetSessionId(),
+		OverallScore:     pb.GetOverallScore(),
+		JDFitScore:       pb.GetJdFitScore(),
+		Skills:           fromProtoSkillReports(pb.GetSkillReports()),
+		OutOfKBSkills:    fromProtoSkillRefs(pb.GetOutOfKbSkills()),
+		Strengths:        append([]string(nil), pb.GetStrengths()...),
+		CVContradictions: append([]string(nil), pb.GetCvContradictions()...),
+		TotalTurns:       pb.GetTotalTurns(),
+		UserAdvice:       pb.GetUserAdvice(),
+		RecruiterSummary: pb.GetRecruiterSummary(),
+		AdminNotes:       pb.GetAdminNotes(),
+		Disclaimer:       pb.GetDisclaimer(),
+		Trace:            append([]string(nil), pb.GetTrace()...),
+	}
+}
+
+func toProtoSkillReports(in []domain.SkillReport) []*commonpb.SkillReport {
+	skills := make([]*commonpb.SkillReport, 0, len(in))
+	for _, s := range in {
 		nuggets := make([]*commonpb.NuggetEvidence, 0, len(s.Nuggets))
 		for _, n := range s.Nuggets {
 			nuggets = append(nuggets, &commonpb.NuggetEvidence{
@@ -231,31 +172,12 @@ func ToProtoReportRecord(r domain.ReportRecord) *aipb.ReportRecord {
 			TurnsAsked:     s.TurnsAsked,
 		})
 	}
-	outOfKB := make([]*commonpb.SkillRef, 0, len(r.OutOfKBSkills))
-	for _, sk := range r.OutOfKBSkills {
-		outOfKB = append(outOfKB, &commonpb.SkillRef{SkillId: sk.SkillID, Name: sk.Name})
-	}
-	return &aipb.ReportRecord{
-		SessionId:        r.SessionID,
-		OverallScore:     r.OverallScore,
-		JdFitScore:       r.JDFitScore,
-		SkillReports:     skills,
-		OutOfKbSkills:    outOfKB,
-		Strengths:        append([]string(nil), r.Strengths...),
-		CvContradictions: append([]string(nil), r.CVContradictions...),
-		TotalTurns:       r.TotalTurns,
-		UserAdvice:       r.UserAdvice,
-		RecruiterSummary: r.RecruiterSummary,
-		AdminNotes:       r.AdminNotes,
-		Disclaimer:       r.Disclaimer,
-		Trace:            append([]string(nil), r.Trace...),
-	}
+	return skills
 }
 
-// FromProtoReportRecord converts *aipb.ReportRecord to domain.ReportRecord.
-func FromProtoReportRecord(pb *aipb.ReportRecord) domain.ReportRecord {
-	skills := make([]domain.SkillReport, 0, len(pb.GetSkillReports()))
-	for _, s := range pb.GetSkillReports() {
+func fromProtoSkillReports(in []*commonpb.SkillReport) []domain.SkillReport {
+	skills := make([]domain.SkillReport, 0, len(in))
+	for _, s := range in {
 		nuggets := make([]domain.NuggetEvidence, 0, len(s.GetNuggets()))
 		for _, n := range s.GetNuggets() {
 			nuggets = append(nuggets, domain.NuggetEvidence{
@@ -298,23 +220,21 @@ func FromProtoReportRecord(pb *aipb.ReportRecord) domain.ReportRecord {
 			TurnsAsked:     s.GetTurnsAsked(),
 		})
 	}
-	outOfKB := make([]domain.SkillRef, 0, len(pb.GetOutOfKbSkills()))
-	for _, sk := range pb.GetOutOfKbSkills() {
-		outOfKB = append(outOfKB, domain.SkillRef{SkillID: sk.GetSkillId(), Name: sk.GetName()})
+	return skills
+}
+
+func toProtoSkillRefs(in []domain.SkillRef) []*commonpb.SkillRef {
+	out := make([]*commonpb.SkillRef, 0, len(in))
+	for _, sk := range in {
+		out = append(out, &commonpb.SkillRef{SkillId: sk.SkillID, Name: sk.Name})
 	}
-	return domain.ReportRecord{
-		SessionID:        pb.GetSessionId(),
-		OverallScore:     pb.GetOverallScore(),
-		JDFitScore:       pb.GetJdFitScore(),
-		Skills:           skills,
-		OutOfKBSkills:    outOfKB,
-		Strengths:        append([]string(nil), pb.GetStrengths()...),
-		CVContradictions: append([]string(nil), pb.GetCvContradictions()...),
-		TotalTurns:       pb.GetTotalTurns(),
-		UserAdvice:       pb.GetUserAdvice(),
-		RecruiterSummary: pb.GetRecruiterSummary(),
-		AdminNotes:       pb.GetAdminNotes(),
-		Disclaimer:       pb.GetDisclaimer(),
-		Trace:            append([]string(nil), pb.GetTrace()...),
+	return out
+}
+
+func fromProtoSkillRefs(in []*commonpb.SkillRef) []domain.SkillRef {
+	out := make([]domain.SkillRef, 0, len(in))
+	for _, sk := range in {
+		out = append(out, domain.SkillRef{SkillID: sk.GetSkillId(), Name: sk.GetName()})
 	}
+	return out
 }
