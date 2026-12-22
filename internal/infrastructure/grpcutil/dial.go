@@ -4,12 +4,15 @@ package grpcutil
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/backoff"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/resolver/dns"
 	"google.golang.org/grpc/status"
 
 	"github.com/NgMinPhuc/Interview-service/internal/application"
@@ -48,6 +51,7 @@ func dial(target string, useTLS bool, unary grpc.UnaryClientInterceptor, stream 
 	}
 	conn, err := grpc.NewClient(target,
 		grpc.WithTransportCredentials(creds),
+		grpc.WithConnectParams(reconnectParams),
 		grpc.WithChainUnaryInterceptor(unary),
 		grpc.WithChainStreamInterceptor(stream),
 	)
@@ -56,6 +60,22 @@ func dial(target string, useTLS bool, unary grpc.UnaryClientInterceptor, stream 
 	}
 	return conn, nil
 }
+
+// reconnectParams caps the retry delay: gRPC's default grows to 2 minutes, which kept sessions
+// failing long after a redeployed peer was healthy again.
+var reconnectParams = grpc.ConnectParams{
+	Backoff: backoff.Config{
+		BaseDelay:  500 * time.Millisecond,
+		Multiplier: 1.6,
+		Jitter:     0.2,
+		MaxDelay:   5 * time.Second,
+	},
+	MinConnectTimeout: 5 * time.Second,
+}
+
+// A redeployed peer gets a new container address, so names must be looked up again soon
+// after a failure (default: 30 s apart).
+func init() { dns.SetMinResolutionInterval(5 * time.Second) }
 
 func withServiceTokenMetadata(ctx context.Context, token string) context.Context {
 	var md metadata.MD
