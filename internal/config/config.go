@@ -86,7 +86,7 @@ func Load(getenv func(string) string) (Config, error) {
 		AIFake:        l.boolean("AI_FAKE", false),
 		AIFakeDelay:   l.dur("AI_FAKE_DELAY", 0),
 		AIInitTimeout: l.dur("AI_INIT_TIMEOUT", 15*time.Second),
-		AITurnTimeout: l.dur("AI_TURN_TIMEOUT", 15*time.Second),
+		AITurnTimeout: l.dur("AI_TURN_TIMEOUT", 30*time.Second),
 		AIRepTimeout:  l.dur("AI_REPORT_TIMEOUT", 30*time.Second),
 
 		CVGRPCAddr: l.str("CV_GRPC_ADDR", "localhost:8104"),
