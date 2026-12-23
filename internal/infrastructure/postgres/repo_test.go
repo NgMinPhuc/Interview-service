@@ -9,13 +9,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/NgMinPhuc/Interview-service/internal/application"
 	"github.com/NgMinPhuc/Interview-service/internal/domain"
 	"github.com/NgMinPhuc/Interview-service/internal/infrastructure/codec"
 	"github.com/NgMinPhuc/Interview-service/internal/infrastructure/postgres"
 )
 
-func openTestRepo(t *testing.T) *postgres.Repo {
+func openTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dbURL := os.Getenv("INTERVIEW_TEST_DATABASE_URL")
 	if dbURL == "" {
@@ -56,7 +58,12 @@ func openTestRepo(t *testing.T) *postgres.Repo {
 		t.Fatalf("migrate re-up: %v", err)
 	}
 
-	return postgres.NewRepo(pool)
+	return pool
+}
+
+func openTestRepo(t *testing.T) *postgres.Repo {
+	t.Helper()
+	return postgres.NewRepo(openTestPool(t))
 }
 
 func TestPostgresRepoLifecycleCASPaginationAndPurge(t *testing.T) {
@@ -353,5 +360,93 @@ func TestPostgresPurgeRacingCreateSessionLeavesNoOrphan(t *testing.T) {
 		if err := repo.CreateSession(ctx, sess, turn); !errors.Is(err, domain.ErrUserPurged) {
 			t.Fatalf("iteration %d: late CreateSession = %v, want ErrUserPurged", i, err)
 		}
+	}
+}
+
+func TestPostgresStateEncryptionAndCompletionClear(t *testing.T) {
+	pool := openTestPool(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+
+	cipher1, err := postgres.NewStateCipher(testKey(0x55))
+	if err != nil {
+		t.Fatalf("NewStateCipher 1: %v", err)
+	}
+	cipher2, err := postgres.NewStateCipher(testKey(0x66))
+	if err != nil {
+		t.Fatalf("NewStateCipher 2: %v", err)
+	}
+
+	encRepo := postgres.NewRepo(pool, postgres.WithStateCipher(cipher1))
+	plainRepo := postgres.NewRepo(pool)
+	wrongKeyRepo := postgres.NewRepo(pool, postgres.WithStateCipher(cipher2))
+
+	// 1. Encrypted write stores ciphertext in DB and decrypts on read.
+	plainState := []byte("synthetic-cv-passage-state-v1")
+	s := domain.NewSession("sess-enc-1", "user-enc-1", domain.CandidateProfile{CVID: "cv", JDID: "jd"}, plainState, 1, nil, nil, nil, nil, now)
+	if err := encRepo.CreateSession(ctx, s, nil); err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+
+	var rawState []byte
+	if err := pool.QueryRow(ctx, `SELECT state FROM sessions WHERE id = $1`, s.ID).Scan(&rawState); err != nil {
+		t.Fatalf("select raw state: %v", err)
+	}
+	if bytes.Contains(rawState, plainState) {
+		t.Fatalf("raw DB state must be encrypted, not plaintext")
+	}
+
+	got, err := encRepo.GetSession(ctx, s.ID)
+	if err != nil {
+		t.Fatalf("GetSession with key: %v", err)
+	}
+	if !bytes.Equal(got.State, plainState) {
+		t.Fatalf("decrypted state mismatch: got %q, want %q", got.State, plainState)
+	}
+
+	// Reading encrypted row without a key or with wrong key must fail.
+	if _, err := plainRepo.GetSession(ctx, s.ID); err == nil {
+		t.Fatalf("expected error reading encrypted session without key")
+	}
+	if _, err := wrongKeyRepo.GetSession(ctx, s.ID); err == nil {
+		t.Fatalf("expected error reading encrypted session with wrong key")
+	}
+
+	// 2. Completing the session clears state to 0 bytes in the same transaction.
+	completedAt := now.Add(time.Minute)
+	got.Status = domain.SessionStatusCompleted
+	got.CompletedAt = &completedAt
+	got.EvidencePending = true
+	got.StateVersion = 2
+	if err := encRepo.CompleteSessionWithReport(ctx, 1, got, domain.Report{SessionID: s.ID, CreatedAt: completedAt}); err != nil {
+		t.Fatalf("CompleteSessionWithReport: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT state FROM sessions WHERE id = $1`, s.ID).Scan(&rawState); err != nil {
+		t.Fatalf("select cleared state: %v", err)
+	}
+	if len(rawState) != 0 {
+		t.Fatalf("expected 0-byte state after completion, got %d bytes", len(rawState))
+	}
+	// Reading a completed session with empty state works for both encrypted and plain repos.
+	gotAfter, err := encRepo.GetSession(ctx, s.ID)
+	if err != nil || len(gotAfter.State) != 0 {
+		t.Fatalf("GetSession after completion: state=%x err=%v", gotAfter.State, err)
+	}
+	if pending, err := encRepo.ClaimPendingEvidenceSessions(ctx, completedAt, 0, 10); err != nil || len(pending) != 1 || len(pending[0].State) != 0 {
+		t.Fatalf("ClaimPendingEvidenceSessions after completion: pending=%+v err=%v", pending, err)
+	}
+
+	// 3. Legacy unencrypted row is still readable by the encrypted repo.
+	legacyState := []byte("legacy-plain-state-before-encryption")
+	legacySess := domain.NewSession("sess-enc-legacy", "user-enc-1", domain.CandidateProfile{CVID: "cv", JDID: "jd"}, legacyState, 1, nil, nil, nil, nil, now.Add(2*time.Minute))
+	if err := plainRepo.CreateSession(ctx, legacySess, nil); err != nil {
+		t.Fatalf("CreateSession legacy: %v", err)
+	}
+	gotLegacy, err := encRepo.GetSession(ctx, legacySess.ID)
+	if err != nil {
+		t.Fatalf("GetSession legacy with encrypted repo: %v", err)
+	}
+	if !bytes.Equal(gotLegacy.State, legacyState) {
+		t.Fatalf("legacy state mismatch: got %q, want %q", gotLegacy.State, legacyState)
 	}
 }

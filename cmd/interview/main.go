@@ -111,7 +111,17 @@ func run(args []string) error {
 				return fmt.Errorf("auto-migrate: %w", err)
 			}
 		}
-		repo = postgres.NewRepo(pool)
+		var repoOpts []postgres.RepoOption
+		if len(cfg.EncryptionKey) > 0 {
+			cipher, err := postgres.NewStateCipher(cfg.EncryptionKey)
+			if err != nil {
+				return fmt.Errorf("init state cipher: %w", err)
+			}
+			repoOpts = append(repoOpts, postgres.WithStateCipher(cipher))
+		} else {
+			log.Warn("INTERVIEW_ENCRYPTION_KEY not set; session state will be stored unencrypted")
+		}
+		repo = postgres.NewRepo(pool, repoOpts...)
 	} else {
 		log.Warn("DATABASE_URL not set; using in-memory repository (development only)")
 		repo = memory.NewRepo()

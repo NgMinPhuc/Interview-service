@@ -4,6 +4,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -21,9 +22,10 @@ type Config struct {
 	GRPCAddr        string
 	ShutdownTimeout time.Duration
 
-	DatabaseURL string // secret: never log; empty falls back to in-memory repo in dev
-	DBMaxConns  int32
-	AutoMigrate bool
+	DatabaseURL   string // secret: never log; empty falls back to in-memory repo in dev
+	DBMaxConns    int32
+	AutoMigrate   bool
+	EncryptionKey []byte // secret: never log; optional 32-byte AES-256 key for sessions.state
 
 	IdentityGRPCAddr    string
 	IdentityTimeout     time.Duration
@@ -95,6 +97,15 @@ func Load(getenv func(string) string) (Config, error) {
 
 		EvidenceRetryInterval: l.dur("EVIDENCE_RETRY_INTERVAL", 30*time.Second),
 		UpstreamTLS:           l.boolean("UPSTREAM_TLS", false),
+	}
+
+	if rawKey := strings.TrimSpace(l.get("INTERVIEW_ENCRYPTION_KEY")); rawKey != "" {
+		decoded, err := base64.StdEncoding.DecodeString(rawKey)
+		if err != nil || len(decoded) != 32 {
+			l.fail("INTERVIEW_ENCRYPTION_KEY", "must be a base64-encoded 32-byte key")
+		} else {
+			c.EncryptionKey = decoded
+		}
 	}
 
 	if err := c.LogLevel.UnmarshalText([]byte(l.str("LOG_LEVEL", "info"))); err != nil {

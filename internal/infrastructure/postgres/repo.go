@@ -18,15 +18,30 @@ import (
 
 const purgedUserTTL = time.Hour
 
+// RepoOption configures optional behavior on Repo.
+type RepoOption func(*Repo)
+
+// WithStateCipher enables AES-256-GCM encryption at rest for sessions.state.
+func WithStateCipher(c *StateCipher) RepoOption {
+	return func(r *Repo) { r.stateCipher = c }
+}
+
 // Repo implements application.SessionRepo on PostgreSQL using pgx.
 type Repo struct {
-	pool  *pgxpool.Pool
-	codec codec.ProtoReportCodec
+	pool        *pgxpool.Pool
+	codec       codec.ProtoReportCodec
+	stateCipher *StateCipher
 }
 
 // NewRepo constructs a Postgres SessionRepo backed by pool.
-func NewRepo(pool *pgxpool.Pool) *Repo {
-	return &Repo{pool: pool}
+func NewRepo(pool *pgxpool.Pool, opts ...RepoOption) *Repo {
+	r := &Repo{pool: pool}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(r)
+		}
+	}
+	return r
 }
 
 // CreateSession inserts a new session and its optional opening turn in a single transaction.
@@ -46,6 +61,10 @@ func (r *Repo) CreateSession(ctx context.Context, s domain.Session, initialTurn 
 	asked := s.AskedCardIDs
 	if asked == nil {
 		asked = []string{}
+	}
+	stateBytes, err := r.stateCipher.Encrypt(s.ID, s.State)
+	if err != nil {
+		return fmt.Errorf("encrypt session state: %w", err)
 	}
 
 	tx, err := r.pool.Begin(ctx)
@@ -80,7 +99,7 @@ func (r *Repo) CreateSession(ctx context.Context, s domain.Session, initialTurn 
 			$16, $17, $18
 		)`,
 		s.ID, s.UserID, s.CVID, s.JDID, int16(s.TargetLevel), int16(s.Status),
-		s.State, s.StateVersion, int32(s.SchemaVersion), s.TurnCount, s.OverallScore,
+		stateBytes, s.StateVersion, int32(s.SchemaVersion), s.TurnCount, s.OverallScore,
 		s.EvidencePending, curQ, scoresJSON, outKBJSON,
 		asked, s.StartedAt.UTC(), s.CompletedAt,
 	)
@@ -110,7 +129,7 @@ func (r *Repo) GetSession(ctx context.Context, sessionID string) (domain.Session
 		       asked_card_ids, started_at, completed_at
 		FROM sessions
 		WHERE id = $1`, sessionID)
-	return scanSession(row)
+	return r.scanSession(row)
 }
 
 // GetTurnByRequestID looks up a previously recorded turn by its idempotency request_id.
@@ -193,6 +212,11 @@ func (r *Repo) SaveTurnAndSession(ctx context.Context, expectedVersion int64, s 
 		asked = []string{}
 	}
 
+	stateBytes, err := r.stateCipher.Encrypt(s.ID, s.State)
+	if err != nil {
+		return fmt.Errorf("encrypt session state: %w", err)
+	}
+
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
@@ -209,7 +233,7 @@ func (r *Repo) SaveTurnAndSession(ctx context.Context, expectedVersion int64, s 
 		    skill_scores = $7,
 		    asked_card_ids = $8
 		WHERE id = $1 AND state_version = $9`,
-		s.ID, s.State, s.StateVersion, int32(s.SchemaVersion), s.TurnCount,
+		s.ID, stateBytes, s.StateVersion, int32(s.SchemaVersion), s.TurnCount,
 		curQ, scoresJSON, asked, expectedVersion,
 	)
 	if err != nil {
@@ -267,7 +291,8 @@ func (r *Repo) CompleteSessionWithReport(ctx context.Context, expectedVersion in
 		    current_question = NULL,
 		    evidence_pending = $5,
 		    state_version = $6,
-		    evidence_next_at = $8
+		    evidence_next_at = $8,
+		    state = ''::bytea
 		WHERE id = $1 AND state_version = $7`,
 		s.ID, int16(s.Status), s.OverallScore, s.CompletedAt,
 		s.EvidencePending, s.StateVersion, expectedVersion, s.EvidenceNextAt,
@@ -384,7 +409,7 @@ func (r *Repo) ClaimPendingEvidenceSessions(ctx context.Context, now time.Time, 
 
 	var out []domain.Session
 	for rows.Next() {
-		s, err := scanSession(rows)
+		s, err := r.scanSession(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -481,7 +506,7 @@ func (r *Repo) ListSessions(ctx context.Context, userID string, filter applicati
 
 	var sessions []domain.Session
 	for rows.Next() {
-		s, err := scanSession(rows)
+		s, err := r.scanSession(rows)
 		if err != nil {
 			return application.ListSessionsPage{}, err
 		}
@@ -619,7 +644,7 @@ type scanner interface {
 	Scan(dest ...any) error
 }
 
-func scanSession(row scanner) (domain.Session, error) {
+func (r *Repo) scanSession(row scanner) (domain.Session, error) {
 	var (
 		s           domain.Session
 		targetLevel int16
@@ -642,6 +667,10 @@ func scanSession(row scanner) (domain.Session, error) {
 	}
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("scan session: %w", err)
+	}
+	s.State, err = r.stateCipher.Decrypt(s.ID, s.State)
+	if err != nil {
+		return domain.Session{}, fmt.Errorf("decrypt session state: %w", err)
 	}
 	s.TargetLevel = domain.SkillLevel(targetLevel)
 	s.Status = domain.SessionStatus(status)
