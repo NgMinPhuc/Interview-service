@@ -57,3 +57,19 @@ func TestMapCVErrorCanceled(t *testing.T) {
 		}
 	})
 }
+
+func TestMapCVErrorInvalidArgument(t *testing.T) {
+	grpcInvalid := status.Error(codes.InvalidArgument, "bad cv_id")
+	err := mapCVError(context.Background(), "GetProfile", grpcInvalid)
+	if !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatalf("expected ErrInvalidArgument, got %v", err)
+	}
+	if errors.Is(err, domain.ErrCVUnavailable) {
+		t.Fatalf("CV INVALID_ARGUMENT must not become ErrCVUnavailable: %v", err)
+	}
+
+	pushErr := mapCVPushError(context.Background(), grpcInvalid)
+	if !errors.Is(pushErr, domain.ErrCVRejected) || !errors.Is(pushErr, domain.ErrInvalidArgument) {
+		t.Fatalf("expected ErrCVRejected + ErrInvalidArgument for push, got %v", pushErr)
+	}
+}

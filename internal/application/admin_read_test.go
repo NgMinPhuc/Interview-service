@@ -13,7 +13,7 @@ import (
 func seedCompletedSessionWithReport(t *testing.T, svc *application.Service, repo *memory.Repo, clk *fixedClock, userID string) string {
 	t.Helper()
 	ctx := userCtx(userID)
-	started, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	started, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if err != nil {
 		t.Fatalf("StartSession: %v", err)
 	}
@@ -77,14 +77,14 @@ func seedCompletedSessionWithReport(t *testing.T, svc *application.Service, repo
 
 func TestAdminListSessions_PermissionsAndListing(t *testing.T) {
 	svc, repo, _, _, clk := newTestService(t)
-	sessID := seedCompletedSessionWithReport(t, svc, repo, clk, "cand-1")
+	sessID := seedCompletedSessionWithReport(t, svc, repo, clk, "33333333-3333-4333-8333-333333333333")
 
 	// Regular candidate is denied.
-	if _, err := svc.AdminListSessions(userCtx("cand-1"), application.AdminListSessionsInput{UserID: "cand-1"}); !errors.Is(err, domain.ErrPermissionDenied) {
+	if _, err := svc.AdminListSessions(userCtx("33333333-3333-4333-8333-333333333333"), application.AdminListSessionsInput{UserID: "33333333-3333-4333-8333-333333333333"}); !errors.Is(err, domain.ErrPermissionDenied) {
 		t.Fatalf("expected ErrPermissionDenied for CANDIDATE, got %v", err)
 	}
 	// SERVICE role is also denied (ADMIN only).
-	if _, err := svc.AdminListSessions(userCtx("svc-1", domain.RoleService), application.AdminListSessionsInput{UserID: "cand-1"}); !errors.Is(err, domain.ErrPermissionDenied) {
+	if _, err := svc.AdminListSessions(userCtx("svc-1", domain.RoleService), application.AdminListSessionsInput{UserID: "33333333-3333-4333-8333-333333333333"}); !errors.Is(err, domain.ErrPermissionDenied) {
 		t.Fatalf("expected ErrPermissionDenied for SERVICE, got %v", err)
 	}
 	// Empty user_id is invalid.
@@ -93,7 +93,7 @@ func TestAdminListSessions_PermissionsAndListing(t *testing.T) {
 	}
 
 	// Admin lists cand-1's sessions.
-	res, err := svc.AdminListSessions(userCtx("admin-1", domain.RoleAdmin), application.AdminListSessionsInput{UserID: "cand-1"})
+	res, err := svc.AdminListSessions(userCtx("admin-1", domain.RoleAdmin), application.AdminListSessionsInput{UserID: "33333333-3333-4333-8333-333333333333"})
 	if err != nil {
 		t.Fatalf("AdminListSessions: %v", err)
 	}
@@ -104,10 +104,10 @@ func TestAdminListSessions_PermissionsAndListing(t *testing.T) {
 
 func TestAdminGetReport_ViewsAndAuditLog(t *testing.T) {
 	svc, repo, _, _, clk := newTestService(t)
-	sessID := seedCompletedSessionWithReport(t, svc, repo, clk, "cand-1")
+	sessID := seedCompletedSessionWithReport(t, svc, repo, clk, "33333333-3333-4333-8333-333333333333")
 
 	// Non-admin is denied.
-	if _, err := svc.AdminGetReport(userCtx("cand-1"), application.AdminGetReportInput{
+	if _, err := svc.AdminGetReport(userCtx("33333333-3333-4333-8333-333333333333"), application.AdminGetReportInput{
 		SessionID: sessID,
 		View:      domain.ReportViewUser,
 	}); !errors.Is(err, domain.ErrPermissionDenied) {
@@ -208,7 +208,7 @@ func TestReportRecord_GetReportAndAdminGetReportAndLegacyFallback(t *testing.T) 
 	candCtx := userCtx("cand-rec")
 	adminCtx := userCtx("admin-1", domain.RoleAdmin)
 
-	started, err := svc.StartSession(candCtx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	started, err := svc.StartSession(candCtx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if err != nil {
 		t.Fatalf("StartSession: %v", err)
 	}

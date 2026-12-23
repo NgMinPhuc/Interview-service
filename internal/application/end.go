@@ -19,6 +19,22 @@ type EndSessionInput struct {
 // the report + COMPLETED status, and pushing nugget evidence to CV-service.
 // If CV PushSessionEvidence fails, evidence_pending remains true for background retry.
 func (s *Service) EndSession(ctx context.Context, in EndSessionInput) (domain.Report, error) {
+	if _, err := requirePrincipal(ctx); err != nil {
+		return domain.Report{}, err
+	}
+	if err := domain.ValidateID("session_id", in.SessionID); err != nil {
+		return domain.Report{}, err
+	}
+	if err := domain.ValidateNoNUL("reason", in.Reason); err != nil {
+		return domain.Report{}, err
+	}
+
+	release, err := s.sessionLocks.acquire(ctx, in.SessionID)
+	if err != nil {
+		return domain.Report{}, err
+	}
+	defer release()
+
 	sess, _, err := s.loadOwnedSession(ctx, in.SessionID)
 	if err != nil {
 		return domain.Report{}, err
@@ -255,6 +271,7 @@ func (s *Service) RetryPendingEvidence(ctx context.Context) int {
 		report, err := s.repo.GetReport(ctx, sess.ID)
 		if err != nil {
 			s.log.WarnContext(ctx, "load report for evidence retry failed", "session_id", sess.ID, "error", err)
+			s.recordEvidenceFailure(ctx, sess, err)
 			continue
 		}
 		if s.pushEvidence(callCtx, sess, report) {

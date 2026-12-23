@@ -67,6 +67,7 @@ type Service struct {
 	ids              IDGenerator
 	log              *slog.Logger
 	noProviderLogged atomic.Bool // log the missing-provider ERROR once per process
+	sessionLocks     *sessionLocker
 	opt              Options
 }
 
@@ -128,6 +129,7 @@ func NewService(d Deps, opt Options) (*Service, error) {
 		rand:          d.Rand,
 		ids:           d.IDs,
 		log:           log,
+		sessionLocks:  newSessionLocker(),
 		opt:           opt,
 	}, nil
 }
@@ -145,8 +147,8 @@ func (s *Service) loadOwnedSession(ctx context.Context, sessionID string) (domai
 	if err != nil {
 		return domain.Session{}, Principal{}, err
 	}
-	if sessionID == "" {
-		return domain.Session{}, Principal{}, domain.Invalid("session_id", "must not be empty")
+	if err := domain.ValidateID("session_id", sessionID); err != nil {
+		return domain.Session{}, Principal{}, err
 	}
 	sess, err := s.repo.GetSession(ctx, sessionID)
 	if err != nil {

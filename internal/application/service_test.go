@@ -23,7 +23,7 @@ func (c *fixedClock) Now() time.Time { return c.t }
 
 type seqID struct{ n atomic.Int64 }
 
-func (s *seqID) NewID() string { return fmt.Sprintf("id-%04d", s.n.Add(1)) }
+func (s *seqID) NewID() string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", s.n.Add(1)) }
 
 type interceptAI struct {
 	base            application.AIClient
@@ -96,10 +96,10 @@ func newTestService(t *testing.T) (*application.Service, *memory.Repo, *intercep
 
 func TestStartSubmitIdempotencyGuardBlockAndAutoEnd(t *testing.T) {
 	svc, repo, ai, cv, _ := newTestService(t)
-	ctx := userCtx("user-1")
+	ctx := userCtx("33333333-3333-4333-8333-333333333333")
 
 	// Start session 1.
-	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if err != nil {
 		t.Fatalf("StartSession: %v", err)
 	}
@@ -193,7 +193,7 @@ func TestStartSubmitIdempotencyGuardBlockAndAutoEnd(t *testing.T) {
 	}
 
 	// Second session for same user passes previously asked card IDs to AI InitSession.
-	if _, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"}); err != nil {
+	if _, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"}); err != nil {
 		t.Fatalf("StartSession #2: %v", err)
 	}
 	if len(ai.lastPrevCards) == 0 {
@@ -203,9 +203,9 @@ func TestStartSubmitIdempotencyGuardBlockAndAutoEnd(t *testing.T) {
 
 func TestSubmitAnswerAITimeoutPreservesState(t *testing.T) {
 	svc, repo, ai, _, _ := newTestService(t)
-	ctx := userCtx("user-1")
+	ctx := userCtx("33333333-3333-4333-8333-333333333333")
 
-	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if err != nil {
 		t.Fatalf("StartSession: %v", err)
 	}
@@ -240,9 +240,9 @@ func TestSubmitAnswerResubmitAfterAITimeout(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			svc, repo, ai, _, _ := newTestService(t)
-			ctx := userCtx("user-1")
+			ctx := userCtx("33333333-3333-4333-8333-333333333333")
 
-			startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+			startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 			if err != nil {
 				t.Fatalf("StartSession: %v", err)
 			}
@@ -294,9 +294,9 @@ func TestSubmitAnswerResubmitAfterAITimeout(t *testing.T) {
 
 func TestSubmitAnswerCASConflict(t *testing.T) {
 	svc, repo, ai, _, _ := newTestService(t)
-	ctx := userCtx("user-1")
+	ctx := userCtx("33333333-3333-4333-8333-333333333333")
 
-	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if err != nil {
 		t.Fatalf("StartSession: %v", err)
 	}
@@ -322,9 +322,9 @@ func TestSubmitAnswerCASConflict(t *testing.T) {
 
 func TestEndSessionEvidencePendingAndRetryWorker(t *testing.T) {
 	svc, repo, _, cv, clk := newTestService(t)
-	ctx := userCtx("user-1")
+	ctx := userCtx("33333333-3333-4333-8333-333333333333")
 
-	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if err != nil {
 		t.Fatalf("StartSession: %v", err)
 	}
@@ -358,11 +358,11 @@ func TestEndSessionEvidencePendingAndRetryWorker(t *testing.T) {
 
 func TestListSessionsPaginationAndPurgeUserRBAC(t *testing.T) {
 	svc, _, _, _, clk := newTestService(t)
-	ctx := userCtx("user-1")
+	ctx := userCtx("33333333-3333-4333-8333-333333333333")
 
 	for i := 0; i < 3; i++ {
 		clk.t = clk.t.Add(time.Minute)
-		if _, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"}); err != nil {
+		if _, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"}); err != nil {
 			t.Fatalf("StartSession %d: %v", i, err)
 		}
 	}
@@ -383,17 +383,17 @@ func TestListSessionsPaginationAndPurgeUserRBAC(t *testing.T) {
 	}
 
 	// Candidate cannot call PurgeUser.
-	if _, err := svc.PurgeUser(ctx, "user-1"); !errors.Is(err, domain.ErrPermissionDenied) {
+	if _, err := svc.PurgeUser(ctx, "33333333-3333-4333-8333-333333333333"); !errors.Is(err, domain.ErrPermissionDenied) {
 		t.Fatalf("expected ErrPermissionDenied for candidate PurgeUser, got %v", err)
 	}
 
 	// SERVICE role can call PurgeUser (and second call is idempotent returning 0).
 	svcCtx := userCtx("identity-service", domain.RoleService)
-	res, err := svc.PurgeUser(svcCtx, "user-1")
+	res, err := svc.PurgeUser(svcCtx, "33333333-3333-4333-8333-333333333333")
 	if err != nil || res.DeletedSessions != 3 {
 		t.Fatalf("PurgeUser failed: %+v %v", res, err)
 	}
-	res2, err := svc.PurgeUser(svcCtx, "user-1")
+	res2, err := svc.PurgeUser(svcCtx, "33333333-3333-4333-8333-333333333333")
 	if err != nil || res2.DeletedSessions != 0 {
 		t.Fatalf("idempotent PurgeUser failed: %+v %v", res2, err)
 	}
@@ -401,9 +401,9 @@ func TestListSessionsPaginationAndPurgeUserRBAC(t *testing.T) {
 
 func TestSubmitAnswerAutoEndFailureRecoversOnIdempotentRetry(t *testing.T) {
 	svc, repo, ai, cv, _ := newTestService(t)
-	ctx := userCtx("user-1")
+	ctx := userCtx("33333333-3333-4333-8333-333333333333")
 
-	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if err != nil {
 		t.Fatalf("StartSession: %v", err)
 	}
@@ -481,8 +481,8 @@ func TestRetryPendingEvidenceSkipsWithoutServiceToken(t *testing.T) {
 		t.Fatalf("NewService: %v", err)
 	}
 
-	ctx := userCtx("user-1")
-	startRes, _ := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	ctx := userCtx("33333333-3333-4333-8333-333333333333")
+	startRes, _ := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	cv.PushErr = domain.ErrCVUnavailable
 	if _, err := svc.EndSession(ctx, application.EndSessionInput{SessionID: startRes.Session.ID}); err != nil {
 		t.Fatalf("EndSession: %v", err)
@@ -526,7 +526,7 @@ func TestStartSessionNoFirstQuestionDoesNotPersist(t *testing.T) {
 			}
 
 			ctx := userCtx("user-no-q")
-			_, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+			_, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 			if !errors.Is(err, domain.ErrNoQuestionsAvailable) {
 				t.Fatalf("expected ErrNoQuestionsAvailable, got %v", err)
 			}
@@ -550,7 +550,7 @@ func TestSubmitAnswerGuardBlockTurnCountPolicy(t *testing.T) {
 	svc, repo, ai, _, _ := newTestService(t)
 	ctx := userCtx("user-guard-policy")
 
-	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if err != nil {
 		t.Fatalf("StartSession: %v", err)
 	}
@@ -705,7 +705,7 @@ func TestSubmitAnswerAndEndSessionCanceledPreservesState(t *testing.T) {
 	svc, repo, ai, _, _ := newTestService(t)
 	ctx := userCtx("user-cancel")
 
-	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if err != nil {
 		t.Fatalf("StartSession: %v", err)
 	}
@@ -786,8 +786,8 @@ func TestStartSessionTurnLimit(t *testing.T) {
 
 	// Explicit turn_limit is forwarded to AI InitSession.
 	if _, err := svc.StartSession(ctx, application.StartSessionInput{
-		CVID:      "cv-1",
-		JDID:      "jd-1",
+		CVID:      "11111111-1111-4111-8111-111111111111",
+		JDID:      "22222222-2222-4222-8222-222222222222",
 		TurnLimit: 5,
 	}); err != nil {
 		t.Fatalf("StartSession(turn_limit=5): %v", err)
@@ -798,8 +798,8 @@ func TestStartSessionTurnLimit(t *testing.T) {
 
 	// Zero keeps DefaultMaxTurns (0).
 	if _, err := svc.StartSession(ctx, application.StartSessionInput{
-		CVID:      "cv-1",
-		JDID:      "jd-1",
+		CVID:      "11111111-1111-4111-8111-111111111111",
+		JDID:      "22222222-2222-4222-8222-222222222222",
 		TurnLimit: 0,
 	}); err != nil {
 		t.Fatalf("StartSession(turn_limit=0): %v", err)
@@ -810,8 +810,8 @@ func TestStartSessionTurnLimit(t *testing.T) {
 
 	// Upper boundary (30) is accepted.
 	if _, err := svc.StartSession(ctx, application.StartSessionInput{
-		CVID:      "cv-1",
-		JDID:      "jd-1",
+		CVID:      "11111111-1111-4111-8111-111111111111",
+		JDID:      "22222222-2222-4222-8222-222222222222",
 		TurnLimit: 30,
 	}); err != nil {
 		t.Fatalf("StartSession(turn_limit=30): %v", err)
@@ -824,8 +824,8 @@ func TestStartSessionTurnLimit(t *testing.T) {
 
 	// Negative value is rejected with ErrInvalidArgument.
 	if _, err := svc.StartSession(ctx, application.StartSessionInput{
-		CVID:      "cv-1",
-		JDID:      "jd-1",
+		CVID:      "11111111-1111-4111-8111-111111111111",
+		JDID:      "22222222-2222-4222-8222-222222222222",
 		TurnLimit: -1,
 	}); !errors.Is(err, domain.ErrInvalidArgument) {
 		t.Fatalf("StartSession(turn_limit=-1) err = %v, want ErrInvalidArgument", err)
@@ -833,8 +833,8 @@ func TestStartSessionTurnLimit(t *testing.T) {
 
 	// Value above 30 is rejected with ErrInvalidArgument.
 	if _, err := svc.StartSession(ctx, application.StartSessionInput{
-		CVID:      "cv-1",
-		JDID:      "jd-1",
+		CVID:      "11111111-1111-4111-8111-111111111111",
+		JDID:      "22222222-2222-4222-8222-222222222222",
 		TurnLimit: 31,
 	}); !errors.Is(err, domain.ErrInvalidArgument) {
 		t.Fatalf("StartSession(turn_limit=31) err = %v, want ErrInvalidArgument", err)

@@ -10,23 +10,34 @@ import (
 )
 
 func TestValidateInputs(t *testing.T) {
-	if err := domain.ValidateStartInput("", "jd-1"); !errors.Is(err, domain.ErrInvalidArgument) {
+	const (
+		validCV   = "11111111-1111-4111-8111-111111111111"
+		validJD   = "22222222-2222-4222-8222-222222222222"
+		validSess = "33333333-3333-4333-8333-333333333333"
+	)
+	if err := domain.ValidateStartInput("", validJD); !errors.Is(err, domain.ErrInvalidArgument) {
 		t.Fatalf("expected invalid argument for empty cv_id, got %v", err)
 	}
-	if err := domain.ValidateStartInput("cv-1", "  "); !errors.Is(err, domain.ErrInvalidArgument) {
+	if err := domain.ValidateStartInput(validCV, "  "); !errors.Is(err, domain.ErrInvalidArgument) {
 		t.Fatalf("expected invalid argument for empty jd_id, got %v", err)
 	}
-	if err := domain.ValidateStartInput("cv-1", "jd-1"); err != nil {
+	if err := domain.ValidateStartInput("not-a-uuid", validJD); !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatalf("expected invalid argument for non-UUID cv_id, got %v", err)
+	}
+	if err := domain.ValidateStartInput(validCV, validJD); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if err := domain.ValidateSubmitInput("s1", "", "hello"); !errors.Is(err, domain.ErrInvalidArgument) {
+	if err := domain.ValidateSubmitInput(validSess, "", "hello"); !errors.Is(err, domain.ErrInvalidArgument) {
 		t.Fatalf("expected invalid argument for empty request_id, got %v", err)
 	}
-	if err := domain.ValidateSubmitInput("s1", "r1", strings.Repeat("a", domain.MaxAnswerBytes+1)); !errors.Is(err, domain.ErrInvalidArgument) {
+	if err := domain.ValidateSubmitInput(validSess, "r1", strings.Repeat("a", domain.MaxAnswerBytes+1)); !errors.Is(err, domain.ErrInvalidArgument) {
 		t.Fatalf("expected invalid argument for oversized answer, got %v", err)
 	}
-	if err := domain.ValidateSubmitInput("s1", "r1", "good answer"); err != nil {
+	if err := domain.ValidateSubmitInput(validSess, "r1", "hello\x00world"); !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatalf("expected invalid argument for NUL in answer_text, got %v", err)
+	}
+	if err := domain.ValidateSubmitInput(validSess, "r1", "good answer"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }

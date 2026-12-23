@@ -37,3 +37,15 @@ func TestMapAIErrorCanceled(t *testing.T) {
 		}
 	})
 }
+
+func TestMapAIErrorInvalidArgumentAndFailedPrecondition(t *testing.T) {
+	errInvalid := mapAIError(context.Background(), "ConductTurn", status.Error(codes.InvalidArgument, "bad input"))
+	if !errors.Is(errInvalid, domain.ErrInvalidArgument) || errors.Is(errInvalid, domain.ErrAIFailed) {
+		t.Fatalf("expected ErrInvalidArgument (not ErrAIFailed), got %v", errInvalid)
+	}
+
+	errPrecond := mapAIError(context.Background(), "BuildReport", status.Error(codes.FailedPrecondition, "not ready"))
+	if !errors.Is(errPrecond, domain.ErrAIFailedPrecondition) || errors.Is(errPrecond, domain.ErrAIFailed) {
+		t.Fatalf("expected ErrAIFailedPrecondition (not ErrAIFailed), got %v", errPrecond)
+	}
+}

@@ -13,6 +13,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/NgMinPhuc/Interview-service/internal/application"
 	"github.com/NgMinPhuc/Interview-service/internal/domain"
@@ -90,7 +92,15 @@ func UnaryInterceptors(log *slog.Logger, auth *application.Authenticator) []grpc
 		}
 		return h(ctx, req)
 	}
-	return []grpc.UnaryServerInterceptor{logging, recovery, authn}
+	validate := func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, h grpc.UnaryHandler) (any, error) {
+		if msg, ok := req.(proto.Message); ok {
+			if err := rejectNULStrings(msg.ProtoReflect()); err != nil {
+				return nil, err
+			}
+		}
+		return h(ctx, req)
+	}
+	return []grpc.UnaryServerInterceptor{logging, recovery, authn, validate}
 }
 
 // StreamInterceptors is the streaming counterpart; auth runs once when the stream opens.
@@ -150,4 +160,63 @@ func authenticate(ctx context.Context, auth *application.Authenticator) (context
 func recovered(ctx context.Context, log *slog.Logger, method string, r any) error {
 	log.ErrorContext(ctx, "panic recovered", "method", method, "panic", strings.TrimSpace(fmt.Sprint(r)), "stack", string(debug.Stack()))
 	return fmt.Errorf("panic in %s: %w", method, domain.ErrInternal)
+}
+
+// rejectNULStrings walks all populated fields of a protobuf message and rejects
+// any string containing a NUL byte before any AI or database call.
+func rejectNULStrings(m protoreflect.Message) error {
+	var err error
+	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		switch {
+		case fd.IsList():
+			list := v.List()
+			for i := 0; i < list.Len(); i++ {
+				if fd.Kind() == protoreflect.StringKind {
+					if e := domain.ValidateNoNUL(string(fd.Name()), list.Get(i).String()); e != nil {
+						err = e
+						return false
+					}
+				} else if fd.Kind() == protoreflect.MessageKind {
+					if e := rejectNULStrings(list.Get(i).Message()); e != nil {
+						err = e
+						return false
+					}
+				}
+			}
+		case fd.IsMap():
+			v.Map().Range(func(k protoreflect.MapKey, mv protoreflect.Value) bool {
+				if fd.MapKey().Kind() == protoreflect.StringKind {
+					if e := domain.ValidateNoNUL(string(fd.Name()), k.String()); e != nil {
+						err = e
+						return false
+					}
+				}
+				if fd.MapValue().Kind() == protoreflect.StringKind {
+					if e := domain.ValidateNoNUL(string(fd.Name()), mv.String()); e != nil {
+						err = e
+						return false
+					}
+				} else if fd.MapValue().Kind() == protoreflect.MessageKind {
+					if e := rejectNULStrings(mv.Message()); e != nil {
+						err = e
+						return false
+					}
+				}
+				return true
+			})
+			return err == nil
+		case fd.Kind() == protoreflect.StringKind:
+			if e := domain.ValidateNoNUL(string(fd.Name()), v.String()); e != nil {
+				err = e
+				return false
+			}
+		case fd.Kind() == protoreflect.MessageKind:
+			if e := rejectNULStrings(v.Message()); e != nil {
+				err = e
+				return false
+			}
+		}
+		return true
+	})
+	return err
 }

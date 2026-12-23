@@ -315,3 +315,43 @@ func TestPostgresEvidenceRetryColumns(t *testing.T) {
 		t.Fatalf("want ErrSessionNotFound, got %v", err)
 	}
 }
+
+// Starting a session while the account is being purged must never leave a
+// session behind, whichever transaction gets the lock first.
+func TestPostgresPurgeRacingCreateSessionLeavesNoOrphan(t *testing.T) {
+	repo := openTestRepo(t)
+	ctx := context.Background()
+
+	for i := 0; i < 20; i++ {
+		userID := fmt.Sprintf("user-race-%d", i)
+		sess := domain.NewSession(
+			fmt.Sprintf("sess-race-%d", i), userID,
+			domain.CandidateProfile{CVID: "cv", JDID: "jd", TargetLevel: domain.SkillLevelMid},
+			[]byte("state"), 1,
+			&domain.QuestionPrompt{QuestionID: "q", TurnIndex: 1, SkillID: "go", QuestionText: "Q?", CardID: "card"},
+			nil, nil, []string{"card"}, time.Now().UTC(),
+		)
+		turn := &domain.Turn{SessionID: sess.ID, Question: sess.CurrentQuestion, SessionStatus: domain.SessionStatusActive, CreatedAt: time.Now().UTC()}
+
+		start := make(chan struct{})
+		createErr := make(chan error, 1)
+		purgeErr := make(chan error, 1)
+		go func() { <-start; createErr <- repo.CreateSession(ctx, sess, turn) }()
+		go func() { <-start; _, err := repo.PurgeUser(ctx, userID); purgeErr <- err }()
+		close(start)
+
+		if err := <-createErr; err != nil && !errors.Is(err, domain.ErrUserPurged) {
+			t.Fatalf("CreateSession: %v", err)
+		}
+		if err := <-purgeErr; err != nil {
+			t.Fatalf("PurgeUser: %v", err)
+		}
+		if _, err := repo.GetSession(ctx, sess.ID); !errors.Is(err, domain.ErrSessionNotFound) {
+			t.Fatalf("iteration %d: session survived the purge: %v", i, err)
+		}
+		// The mark still blocks a late start.
+		if err := repo.CreateSession(ctx, sess, turn); !errors.Is(err, domain.ErrUserPurged) {
+			t.Fatalf("iteration %d: late CreateSession = %v, want ErrUserPurged", i, err)
+		}
+	}
+}

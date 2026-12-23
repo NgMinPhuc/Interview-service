@@ -101,6 +101,8 @@ func mapCVError(ctx context.Context, rpc string, err error) error {
 	switch status.Code(err) {
 	case codes.NotFound:
 		return fmt.Errorf("cv %s: %v: %w", rpc, err, domain.ErrCVNotFound)
+	case codes.InvalidArgument:
+		return fmt.Errorf("cv %s: %v: %w", rpc, err, domain.ErrInvalidArgument)
 	case codes.PermissionDenied:
 		return fmt.Errorf("cv %s: %v: %w", rpc, err, domain.ErrPermissionDenied)
 	case codes.Unauthenticated:

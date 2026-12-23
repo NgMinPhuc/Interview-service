@@ -192,6 +192,10 @@ func mapAIError(ctx context.Context, rpc string, err error) error {
 		return fmt.Errorf("ai %s: %v: %w", rpc, err, domain.ErrAIUnavailable)
 	case codes.ResourceExhausted:
 		return fmt.Errorf("ai %s: %v: %w", rpc, err, domain.ErrAIResourceExhausted)
+	case codes.InvalidArgument:
+		return fmt.Errorf("ai %s: %v: %w", rpc, err, domain.ErrInvalidArgument)
+	case codes.FailedPrecondition:
+		return fmt.Errorf("ai %s: %v: %w", rpc, err, domain.ErrAIFailedPrecondition)
 	default:
 		return fmt.Errorf("ai %s: %v: %w", rpc, err, domain.ErrAIFailed)
 	}
