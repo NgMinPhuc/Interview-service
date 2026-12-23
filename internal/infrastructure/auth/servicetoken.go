@@ -2,9 +2,13 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	identitypb "github.com/NgMinPhuc/Interview-service/gen/proto/identity"
 	"github.com/NgMinPhuc/Interview-service/internal/domain"
@@ -65,6 +69,9 @@ func (c *ServiceTokenClient) ServiceToken(ctx context.Context) (string, error) {
 		Scopes:       c.scopes,
 	})
 	if err != nil {
+		if errors.Is(ctx.Err(), context.Canceled) && (status.Code(err) == codes.Canceled || errors.Is(err, context.Canceled)) {
+			return "", fmt.Errorf("identity IssueServiceToken: %v: %w", err, context.Canceled)
+		}
 		return "", fmt.Errorf("identity IssueServiceToken: %w", domain.ErrAuthUnavailable)
 	}
 	if resp.GetAccessToken() == "" {

@@ -28,8 +28,10 @@ type SubmitAnswerResult struct {
 // SubmitAnswer evaluates a candidate answer via AI ConductTurn with a deadline.
 // Retrying with the same request_id returns the stored turn outcome without
 // re-invoking AI. On AI error/timeout, session state is left unchanged. If the
-// guard blocks the answer, the turn is recorded without incrementing turn_count.
-// When AI signals session_finished, EndSession is executed automatically.
+// guard blocks the answer with REPEAT (or unspecified) action, the turn is
+// recorded without incrementing turn_count; other policy actions on a blocked
+// turn count as a turn, matching the AI policy. When AI signals
+// session_finished, EndSession is executed automatically.
 func (s *Service) SubmitAnswer(ctx context.Context, in SubmitAnswerInput) (SubmitAnswerResult, error) {
 	if err := domain.ValidateSubmitInput(in.SessionID, in.RequestID, in.AnswerText); err != nil {
 		return SubmitAnswerResult{}, err
@@ -103,8 +105,15 @@ func (s *Service) SubmitAnswer(ctx context.Context, in SubmitAnswerInput) (Submi
 	prevQuestion := sess.CurrentQuestion
 	nextQuestion := aiResp.NextQuestion
 	if aiResp.GuardVerdict.IsBlocked() {
-		// Guard blocked: record the turn, do NOT increment turn_count.
-		if nextQuestion == nil {
+		// Guard blocked: REPEAT (first consecutive block) does not count as a turn;
+		// any other concrete policy action (e.g. second consecutive block advancing
+		// or ending the session) is counted by AI-service and must increment TurnCount.
+		if aiResp.Action != domain.PolicyActionRepeat && aiResp.Action != domain.PolicyActionUnspecified {
+			sess.TurnCount++
+		}
+		if aiResp.SessionFinished {
+			nextQuestion = nil
+		} else if nextQuestion == nil {
 			nextQuestion = prevQuestion
 		}
 		sess.CurrentQuestion = nextQuestion
