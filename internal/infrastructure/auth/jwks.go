@@ -9,11 +9,15 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"strings"
 	"sync"
 	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	identitypb "github.com/NgMinPhuc/Interview-service/gen/proto/identity"
 	"github.com/NgMinPhuc/Interview-service/internal/application"
@@ -43,6 +47,9 @@ func (f *grpcJWKSFetcher) GetJwks(ctx context.Context) ([]*identitypb.Jwk, error
 	defer cancel()
 	resp, err := f.client.GetJwks(callCtx, &identitypb.GetJwksRequest{})
 	if err != nil {
+		if errors.Is(ctx.Err(), context.Canceled) && (status.Code(err) == codes.Canceled || errors.Is(err, context.Canceled)) {
+			return nil, fmt.Errorf("identity GetJwks: %v: %w", err, context.Canceled)
+		}
 		return nil, fmt.Errorf("identity GetJwks: %w", domain.ErrAuthUnavailable)
 	}
 	return resp.GetKeys(), nil

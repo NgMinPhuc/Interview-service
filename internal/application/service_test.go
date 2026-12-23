@@ -698,3 +698,82 @@ func TestSubmitAnswerGuardBlockTurnCountPolicy(t *testing.T) {
 		t.Fatalf("blocked turn finishing session must leave CurrentQuestion nil, got %+v", sess.CurrentQuestion)
 	}
 }
+
+func TestSubmitAnswerAndEndSessionCanceledPreservesState(t *testing.T) {
+	svc, repo, ai, _, _ := newTestService(t)
+	ctx := userCtx("user-cancel")
+
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	if err != nil {
+		t.Fatalf("StartSession: %v", err)
+	}
+	sessID := startRes.Session.ID
+	before, _ := repo.GetSession(ctx, sessID)
+
+	// 1. Cancel SubmitAnswer while AI ConductTurn is in flight.
+	submitCtx, cancelSubmit := context.WithCancel(ctx)
+	ai.conductTurnHook = func(c context.Context, _ application.AIConductTurnReq) (application.AIConductTurnResp, error) {
+		cancelSubmit()
+		<-c.Done()
+		return application.AIConductTurnResp{}, fmt.Errorf("ai ConductTurn: %w", context.Canceled)
+	}
+	_, err = svc.SubmitAnswer(submitCtx, application.SubmitAnswerInput{
+		SessionID:  sessID,
+		RequestID:  "req-cancel-1",
+		AnswerText: "Detailed answer that gets canceled mid-flight.",
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled from SubmitAnswer, got %v", err)
+	}
+	afterSubmitCancel, _ := repo.GetSession(ctx, sessID)
+	if afterSubmitCancel.StateVersion != before.StateVersion || afterSubmitCancel.TurnCount != before.TurnCount || !afterSubmitCancel.IsActive() {
+		t.Fatalf("canceled SubmitAnswer mutated session: before=%+v after=%+v", before, afterSubmitCancel)
+	}
+	if _, found, err := repo.GetTurnByRequestID(ctx, sessID, "req-cancel-1"); err != nil || found {
+		t.Fatalf("expected no stored turn after canceled SubmitAnswer, found=%v err=%v", found, err)
+	}
+
+	// Retry SubmitAnswer with same request_id succeeds.
+	ai.conductTurnHook = nil
+	if _, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sessID,
+		RequestID:  "req-cancel-1",
+		AnswerText: "Detailed answer on retry after cancel.",
+	}); err != nil {
+		t.Fatalf("retry SubmitAnswer after cancel failed: %v", err)
+	}
+	afterRetry, _ := repo.GetSession(ctx, sessID)
+	if afterRetry.TurnCount != 1 {
+		t.Fatalf("expected TurnCount=1 after retry, got %d", afterRetry.TurnCount)
+	}
+
+	// 2. Cancel EndSession while AI BuildReport is in flight.
+	endCtx, cancelEnd := context.WithCancel(ctx)
+	ai.buildReportHook = func(c context.Context, _ application.AIBuildReportReq) (application.AIBuildReportResp, error) {
+		cancelEnd()
+		<-c.Done()
+		return application.AIBuildReportResp{}, fmt.Errorf("ai BuildReport: %w", context.Canceled)
+	}
+	_, err = svc.EndSession(endCtx, application.EndSessionInput{SessionID: sessID, Reason: "user_end"})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled from EndSession, got %v", err)
+	}
+	afterEndCancel, _ := repo.GetSession(ctx, sessID)
+	if afterEndCancel.StateVersion != afterRetry.StateVersion || !afterEndCancel.IsActive() {
+		t.Fatalf("canceled EndSession mutated session: before=%+v after=%+v", afterRetry, afterEndCancel)
+	}
+
+	// Retry EndSession succeeds.
+	ai.buildReportHook = nil
+	rep, err := svc.EndSession(ctx, application.EndSessionInput{SessionID: sessID, Reason: "user_end"})
+	if err != nil {
+		t.Fatalf("retry EndSession after cancel failed: %v", err)
+	}
+	if rep.SessionID != sessID {
+		t.Fatalf("unexpected report session id %q", rep.SessionID)
+	}
+	afterEndRetry, _ := repo.GetSession(ctx, sessID)
+	if !afterEndRetry.IsCompleted() {
+		t.Fatalf("expected session COMPLETED after EndSession retry")
+	}
+}
