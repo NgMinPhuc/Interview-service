@@ -33,9 +33,19 @@ type SubmitAnswerResult struct {
 // turn count as a turn, matching the AI policy. When AI signals
 // session_finished, EndSession is executed automatically.
 func (s *Service) SubmitAnswer(ctx context.Context, in SubmitAnswerInput) (SubmitAnswerResult, error) {
+	if _, err := requirePrincipal(ctx); err != nil {
+		return SubmitAnswerResult{}, err
+	}
 	if err := domain.ValidateSubmitInput(in.SessionID, in.RequestID, in.AnswerText); err != nil {
 		return SubmitAnswerResult{}, err
 	}
+
+	release, err := s.sessionLocks.acquire(ctx, in.SessionID)
+	if err != nil {
+		return SubmitAnswerResult{}, err
+	}
+	defer release()
+
 	sess, _, err := s.loadOwnedSession(ctx, in.SessionID)
 	if err != nil {
 		return SubmitAnswerResult{}, err
@@ -65,6 +75,15 @@ func (s *Service) SubmitAnswer(ctx context.Context, in SubmitAnswerInput) (Submi
 	}
 
 	if !sess.IsActive() {
+		return SubmitAnswerResult{}, fmt.Errorf("session %s: %w", sess.ID, domain.ErrSessionCompleted)
+	}
+	if sess.CurrentQuestion == nil {
+		// Final turn was already persisted, but auto-finalization failed previously.
+		// Finalize now instead of calling AI ConductTurn again on a finished state.
+		if _, err := s.finalizeSession(ctx, sess); err != nil {
+			s.log.WarnContext(ctx, "auto end session recovery failed", "session_id", sess.ID, "error", err)
+			return SubmitAnswerResult{}, fmt.Errorf("auto end session: %w", err)
+		}
 		return SubmitAnswerResult{}, fmt.Errorf("session %s: %w", sess.ID, domain.ErrSessionCompleted)
 	}
 

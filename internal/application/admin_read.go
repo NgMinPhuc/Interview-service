@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/NgMinPhuc/Interview-service/internal/domain"
 )
@@ -38,11 +37,10 @@ func (s *Service) AdminListSessions(ctx context.Context, in AdminListSessionsInp
 	if !p.HasRole(domain.RoleAdmin) {
 		return ListSessionsResult{}, fmt.Errorf("admin_list_sessions requires ADMIN role: %w", domain.ErrPermissionDenied)
 	}
-	userID := strings.TrimSpace(in.UserID)
-	if userID == "" {
-		return ListSessionsResult{}, domain.Invalid("user_id", "must not be empty")
+	if err := domain.ValidateID("user_id", in.UserID); err != nil {
+		return ListSessionsResult{}, err
 	}
-	return s.listSessionsForUser(ctx, userID, ListSessionsInput{
+	return s.listSessionsForUser(ctx, in.UserID, ListSessionsInput{
 		PageSize:     in.PageSize,
 		PageToken:    in.PageToken,
 		StatusFilter: in.StatusFilter,
@@ -60,15 +58,14 @@ func (s *Service) AdminGetReport(ctx context.Context, in AdminGetReportInput) (A
 	if !p.HasRole(domain.RoleAdmin) {
 		return AdminGetReportResult{}, fmt.Errorf("admin_get_report requires ADMIN role: %w", domain.ErrPermissionDenied)
 	}
-	sessionID := strings.TrimSpace(in.SessionID)
-	if sessionID == "" {
-		return AdminGetReportResult{}, domain.Invalid("session_id", "must not be empty")
+	if err := domain.ValidateID("session_id", in.SessionID); err != nil {
+		return AdminGetReportResult{}, err
 	}
 	if !in.View.Valid() {
 		return AdminGetReportResult{}, domain.Invalid("view", "must be USER, ADMIN, or RECRUITER")
 	}
 
-	sess, err := s.repo.GetSession(ctx, sessionID)
+	sess, err := s.repo.GetSession(ctx, in.SessionID)
 	if err != nil {
 		return AdminGetReportResult{}, err
 	}

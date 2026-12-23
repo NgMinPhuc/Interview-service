@@ -55,7 +55,7 @@ func newEvidenceEnv(t *testing.T, tokens application.ServiceTokenProvider) evide
 func (e evidenceEnv) endNewSession(t *testing.T, userID string) string {
 	t.Helper()
 	ctx := userCtx(userID)
-	res, err := e.svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	res, err := e.svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if err != nil {
 		t.Fatalf("StartSession: %v", err)
 	}
@@ -253,7 +253,7 @@ func TestUnauthenticatedInvalidatesTokenAndRetriesOnce(t *testing.T) {
 	tokens := &rotatingTokens{}
 	svc, repo, _ := newScriptedService(t, cv, tokens)
 	ctx := userCtx("user-1")
-	res, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	res, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +275,7 @@ func TestUnauthenticatedAfterRefreshBacksOffNotFailed(t *testing.T) {
 	}}
 	svc, repo, _ := newScriptedService(t, cv, &rotatingTokens{})
 	ctx := userCtx("user-1")
-	res, _ := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	res, _ := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if _, err := svc.EndSession(ctx, application.EndSessionInput{SessionID: res.Session.ID}); err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestCompletionLeasesSessionAgainstWorker(t *testing.T) {
 	// Token issuance fails on the request path, leaving the session pending with a lease.
 	svc, repo, clk := newScriptedService(t, cv, failingTokens{})
 	ctx := userCtx("user-1")
-	res, _ := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	res, _ := svc.StartSession(ctx, application.StartSessionInput{CVID: "11111111-1111-4111-8111-111111111111", JDID: "22222222-2222-4222-8222-222222222222"})
 	if _, err := svc.EndSession(ctx, application.EndSessionInput{SessionID: res.Session.ID}); err != nil {
 		t.Fatal(err)
 	}

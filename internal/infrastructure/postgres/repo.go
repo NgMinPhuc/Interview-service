@@ -16,6 +16,8 @@ import (
 	"github.com/NgMinPhuc/Interview-service/internal/infrastructure/codec"
 )
 
+const purgedUserTTL = time.Hour
+
 // Repo implements application.SessionRepo on PostgreSQL using pgx.
 type Repo struct {
 	pool  *pgxpool.Pool
@@ -51,6 +53,19 @@ func (r *Repo) CreateSession(ctx context.Context, s domain.Session, initialTurn 
 		return fmt.Errorf("begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
+	// Serialize against concurrent PurgeUser for the same user_id so no orphan
+	// session can be inserted in the window between purge and start.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, s.UserID); err != nil {
+		return fmt.Errorf("lock user for create session: %w", err)
+	}
+	var purged bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM purged_users WHERE user_id = $1 AND purged_at > $2)`, s.UserID, time.Now().UTC().Add(-purgedUserTTL)).Scan(&purged); err != nil {
+		return fmt.Errorf("check purged user: %w", err)
+	}
+	if purged {
+		return domain.ErrUserPurged
+	}
 
 	_, err = tx.Exec(ctx, `
 		INSERT INTO sessions (
@@ -509,11 +524,37 @@ func (r *Repo) ListUserAskedCardIDs(ctx context.Context, userID string) ([]strin
 	return cards, rows.Err()
 }
 
-// PurgeUser deletes all sessions (cascading turns and reports) for userID.
+// PurgeUser records userID in purged_users and deletes all sessions (cascading
+// turns and reports) for userID in a single transaction serialized against
+// CreateSession via an advisory lock on userID.
 func (r *Repo) PurgeUser(ctx context.Context, userID string) (int32, error) {
-	tag, err := r.pool.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID)
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, userID); err != nil {
+		return 0, fmt.Errorf("lock user for purge: %w", err)
+	}
+	now := time.Now().UTC()
+	if _, err := tx.Exec(ctx, `DELETE FROM purged_users WHERE purged_at <= $1`, now.Add(-purgedUserTTL)); err != nil {
+		return 0, fmt.Errorf("prune expired purged users: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO purged_users (user_id, purged_at)
+		VALUES ($1, $2)
+		ON CONFLICT (user_id) DO UPDATE SET purged_at = EXCLUDED.purged_at`,
+		userID, now,
+	); err != nil {
+		return 0, fmt.Errorf("record purged user: %w", err)
+	}
+	tag, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID)
 	if err != nil {
 		return 0, fmt.Errorf("purge user: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("commit purge user: %w", err)
 	}
 	return int32(tag.RowsAffected()), nil
 }

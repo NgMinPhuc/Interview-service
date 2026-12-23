@@ -83,13 +83,54 @@ func (s Session) OwnedBy(userID string) bool { return userID != "" && s.UserID =
 // MaxTurnLimit is the upper bound for client-requested StartSession.turn_limit.
 const MaxTurnLimit int32 = 30
 
+// ValidateNoNUL rejects strings containing NUL bytes (which PostgreSQL UTF-8 text rejects).
+func ValidateNoNUL(field, value string) error {
+	if strings.IndexByte(value, 0) >= 0 {
+		return Invalid(field, "must not contain NUL bytes")
+	}
+	return nil
+}
+
+// ValidateID validates that id is a non-empty canonical UUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).
+func ValidateID(field, id string) error {
+	if err := ValidateNoNUL(field, id); err != nil {
+		return err
+	}
+	if strings.TrimSpace(id) == "" {
+		return Invalid(field, "must not be empty")
+	}
+	if !isUUID(id) {
+		return Invalid(field, "must be a valid UUID")
+	}
+	return nil
+}
+
+func isUUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i := 0; i < 36; i++ {
+		c := s[i]
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			if c != '-' {
+				return false
+			}
+			continue
+		}
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
 // ValidateStartInput validates required inputs for StartSession.
 func ValidateStartInput(cvID, jdID string) error {
-	if strings.TrimSpace(cvID) == "" {
-		return Invalid("cv_id", "must not be empty")
+	if err := ValidateID("cv_id", cvID); err != nil {
+		return err
 	}
-	if strings.TrimSpace(jdID) == "" {
-		return Invalid("jd_id", "must not be empty")
+	if err := ValidateID("jd_id", jdID); err != nil {
+		return err
 	}
 	return nil
 }
@@ -104,11 +145,17 @@ func ValidateTurnLimit(turnLimit int32) error {
 
 // ValidateSubmitInput validates required inputs for SubmitAnswer.
 func ValidateSubmitInput(sessionID, requestID, answerText string) error {
-	if strings.TrimSpace(sessionID) == "" {
-		return Invalid("session_id", "must not be empty")
+	if err := ValidateID("session_id", sessionID); err != nil {
+		return err
+	}
+	if err := ValidateNoNUL("request_id", requestID); err != nil {
+		return err
 	}
 	if strings.TrimSpace(requestID) == "" {
 		return Invalid("request_id", "must not be empty")
+	}
+	if err := ValidateNoNUL("answer_text", answerText); err != nil {
+		return err
 	}
 	if strings.TrimSpace(answerText) == "" {
 		return Invalid("answer_text", "must not be empty")

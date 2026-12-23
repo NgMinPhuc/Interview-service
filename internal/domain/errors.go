@@ -39,10 +39,12 @@ const (
 	CodeAIUnavailable        = "AI_UNAVAILABLE"
 	CodeAITimeout            = "AI_TIMEOUT"
 	CodeAIResourceExhausted  = "AI_RESOURCE_EXHAUSTED"
+	CodeAIFailedPrecondition = "AI_FAILED_PRECONDITION"
 	CodeAIFailed             = "AI_FAILED"
 	CodeCVUnavailable        = "CV_UNAVAILABLE"
 	CodeCVNotFound           = "CV_NOT_FOUND"
 	CodeCVRejected           = "CV_REJECTED"
+	CodeUserPurged           = "USER_PURGED"
 	CodeInternal             = "INTERNAL"
 )
 
@@ -61,10 +63,12 @@ var (
 	ErrAIUnavailable        = &Error{CodeAIUnavailable, "AI service unavailable"}
 	ErrAITimeout            = &Error{CodeAITimeout, "AI service timed out"}
 	ErrAIResourceExhausted  = &Error{CodeAIResourceExhausted, "AI service is throttled"}
+	ErrAIFailedPrecondition = &Error{CodeAIFailedPrecondition, "AI service rejected request precondition"}
 	ErrAIFailed             = &Error{CodeAIFailed, "AI service failed to produce a valid result"}
 	ErrCVUnavailable        = &Error{CodeCVUnavailable, "CV service unavailable"}
 	ErrCVNotFound           = &Error{CodeCVNotFound, "CV or JD not found"}
 	ErrCVRejected           = &Error{CodeCVRejected, "CV service permanently rejected the request"}
+	ErrUserPurged           = &Error{CodeUserPurged, "user account has been deleted"}
 	ErrInternal             = &Error{CodeInternal, "internal error"}
 )
 

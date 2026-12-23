@@ -31,9 +31,11 @@ var codeMap = map[string]codes.Code{
 	domain.CodeAIUnavailable:        codes.Unavailable,
 	domain.CodeAITimeout:            codes.DeadlineExceeded,
 	domain.CodeAIResourceExhausted:  codes.ResourceExhausted,
+	domain.CodeAIFailedPrecondition: codes.FailedPrecondition,
 	domain.CodeAIFailed:             codes.Internal,
 	domain.CodeCVUnavailable:        codes.Unavailable,
 	domain.CodeCVNotFound:           codes.NotFound,
+	domain.CodeUserPurged:           codes.FailedPrecondition,
 	domain.CodeInternal:             codes.Internal,
 }
 
