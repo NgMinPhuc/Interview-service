@@ -30,6 +30,7 @@ type interceptAI struct {
 	initCalls       atomic.Int32
 	turnCalls       atomic.Int32
 	lastPrevCards   []string
+	lastMaxTurns    int32
 	conductTurnHook func(ctx context.Context, req application.AIConductTurnReq) (application.AIConductTurnResp, error)
 	buildReportHook func(ctx context.Context, req application.AIBuildReportReq) (application.AIBuildReportResp, error)
 }
@@ -37,6 +38,7 @@ type interceptAI struct {
 func (i *interceptAI) InitSession(ctx context.Context, req application.AIInitSessionReq) (application.AIInitSessionResp, error) {
 	i.initCalls.Add(1)
 	i.lastPrevCards = append([]string{}, req.PreviouslyAskedCardIDs...)
+	i.lastMaxTurns = req.MaxTurns
 	return i.base.InitSession(ctx, req)
 }
 
@@ -775,5 +777,70 @@ func TestSubmitAnswerAndEndSessionCanceledPreservesState(t *testing.T) {
 	afterEndRetry, _ := repo.GetSession(ctx, sessID)
 	if !afterEndRetry.IsCompleted() {
 		t.Fatalf("expected session COMPLETED after EndSession retry")
+	}
+}
+
+func TestStartSessionTurnLimit(t *testing.T) {
+	svc, _, ai, _, _ := newTestService(t)
+	ctx := userCtx("user-turn-limit")
+
+	// Explicit turn_limit is forwarded to AI InitSession.
+	if _, err := svc.StartSession(ctx, application.StartSessionInput{
+		CVID:      "cv-1",
+		JDID:      "jd-1",
+		TurnLimit: 5,
+	}); err != nil {
+		t.Fatalf("StartSession(turn_limit=5): %v", err)
+	}
+	if ai.lastMaxTurns != 5 {
+		t.Fatalf("AI InitSession MaxTurns = %d, want 5", ai.lastMaxTurns)
+	}
+
+	// Zero keeps DefaultMaxTurns (0).
+	if _, err := svc.StartSession(ctx, application.StartSessionInput{
+		CVID:      "cv-1",
+		JDID:      "jd-1",
+		TurnLimit: 0,
+	}); err != nil {
+		t.Fatalf("StartSession(turn_limit=0): %v", err)
+	}
+	if ai.lastMaxTurns != 0 {
+		t.Fatalf("AI InitSession MaxTurns = %d, want 0", ai.lastMaxTurns)
+	}
+
+	// Upper boundary (30) is accepted.
+	if _, err := svc.StartSession(ctx, application.StartSessionInput{
+		CVID:      "cv-1",
+		JDID:      "jd-1",
+		TurnLimit: 30,
+	}); err != nil {
+		t.Fatalf("StartSession(turn_limit=30): %v", err)
+	}
+	if ai.lastMaxTurns != 30 {
+		t.Fatalf("AI InitSession MaxTurns = %d, want 30", ai.lastMaxTurns)
+	}
+
+	callsBeforeInvalid := ai.initCalls.Load()
+
+	// Negative value is rejected with ErrInvalidArgument.
+	if _, err := svc.StartSession(ctx, application.StartSessionInput{
+		CVID:      "cv-1",
+		JDID:      "jd-1",
+		TurnLimit: -1,
+	}); !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatalf("StartSession(turn_limit=-1) err = %v, want ErrInvalidArgument", err)
+	}
+
+	// Value above 30 is rejected with ErrInvalidArgument.
+	if _, err := svc.StartSession(ctx, application.StartSessionInput{
+		CVID:      "cv-1",
+		JDID:      "jd-1",
+		TurnLimit: 31,
+	}); !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatalf("StartSession(turn_limit=31) err = %v, want ErrInvalidArgument", err)
+	}
+
+	if ai.initCalls.Load() != callsBeforeInvalid {
+		t.Fatalf("expected invalid turn_limit not to call AI InitSession")
 	}
 }

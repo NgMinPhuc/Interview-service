@@ -38,8 +38,9 @@ func NewHandler(uc UseCases) *Handler {
 
 func (h *Handler) StartSession(ctx context.Context, req *interviewpb.StartSessionRequest) (*interviewpb.StartSessionResponse, error) {
 	res, err := h.uc.StartSession(ctx, application.StartSessionInput{
-		CVID: req.GetCvId(),
-		JDID: req.GetJdId(),
+		CVID:      req.GetCvId(),
+		JDID:      req.GetJdId(),
+		TurnLimit: req.GetTurnLimit(),
 	})
 	if err != nil {
 		return nil, err
