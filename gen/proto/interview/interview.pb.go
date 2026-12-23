@@ -656,9 +656,11 @@ func (x *SessionReport) GetDisclaimer() string {
 }
 
 type StartSessionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CvId          string                 `protobuf:"bytes,1,opt,name=cv_id,json=cvId,proto3" json:"cv_id,omitempty"`
-	JdId          string                 `protobuf:"bytes,2,opt,name=jd_id,json=jdId,proto3" json:"jd_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	CvId  string                 `protobuf:"bytes,1,opt,name=cv_id,json=cvId,proto3" json:"cv_id,omitempty"`
+	JdId  string                 `protobuf:"bytes,2,opt,name=jd_id,json=jdId,proto3" json:"jd_id,omitempty"`
+	// Number of counted turns the candidate chose; 0 uses the AI policy default (15 turns).
+	TurnLimit     int32 `protobuf:"varint,5,opt,name=turn_limit,json=turnLimit,proto3" json:"turn_limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -705,6 +707,13 @@ func (x *StartSessionRequest) GetJdId() string {
 		return x.JdId
 	}
 	return ""
+}
+
+func (x *StartSessionRequest) GetTurnLimit() int32 {
+	if x != nil {
+		return x.TurnLimit
+	}
+	return 0
 }
 
 type StartSessionResponse struct {
@@ -1786,10 +1795,12 @@ const file_interview_interview_proto_rawDesc = "" +
 	"adminNotes\x12\x1e\n" +
 	"\n" +
 	"disclaimer\x18\r \x01(\tR\n" +
-	"disclaimerJ\x04\b\x05\x10\x06R\asummary\"d\n" +
+	"disclaimerJ\x04\b\x05\x10\x06R\asummary\"\x83\x01\n" +
 	"\x13StartSessionRequest\x12\x13\n" +
 	"\x05cv_id\x18\x01 \x01(\tR\x04cvId\x12\x13\n" +
-	"\x05jd_id\x18\x02 \x01(\tR\x04jdIdJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\ftarget_levelR\tmax_turns\"\xe4\x02\n" +
+	"\x05jd_id\x18\x02 \x01(\tR\x04jdId\x12\x1d\n" +
+	"\n" +
+	"turn_limit\x18\x05 \x01(\x05R\tturnLimitJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\ftarget_levelR\tmax_turns\"\xe4\x02\n" +
 	"\x14StartSessionResponse\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x120\n" +

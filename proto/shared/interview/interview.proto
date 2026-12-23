@@ -118,6 +118,8 @@ message StartSessionRequest {
   string jd_id = 2;
   reserved 3, 4;
   reserved "target_level", "max_turns";
+  // Number of counted turns the candidate chose; 0 uses the AI policy default (15 turns).
+  int32 turn_limit = 5;
 }
 
 message StartSessionResponse {
