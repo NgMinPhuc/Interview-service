@@ -543,3 +543,158 @@ func TestStartSessionNoFirstQuestionDoesNotPersist(t *testing.T) {
 		})
 	}
 }
+
+func TestSubmitAnswerGuardBlockTurnCountPolicy(t *testing.T) {
+	svc, repo, ai, _, _ := newTestService(t)
+	ctx := userCtx("user-guard-policy")
+
+	startRes, err := svc.StartSession(ctx, application.StartSessionInput{CVID: "cv-1", JDID: "jd-1"})
+	if err != nil {
+		t.Fatalf("StartSession: %v", err)
+	}
+	sessID := startRes.Session.ID
+	firstQ := startRes.Session.CurrentQuestion
+	initialVer := startRes.Session.StateVersion
+
+	// 1. Blocked with REPEAT: must not increment TurnCount, keeps current question.
+	ai.conductTurnHook = func(_ context.Context, req application.AIConductTurnReq) (application.AIConductTurnResp, error) {
+		return application.AIConductTurnResp{
+			State:        req.State,
+			GuardVerdict: domain.GuardVerdictTooShort,
+			GuardMessage: "Answer is too short.",
+			Action:       domain.PolicyActionRepeat,
+		}, nil
+	}
+	resRepeat, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sessID,
+		RequestID:  "req-block-repeat",
+		AnswerText: "ok",
+	})
+	if err != nil {
+		t.Fatalf("SubmitAnswer REPEAT: %v", err)
+	}
+	sess, _ := repo.GetSession(ctx, sessID)
+	if sess.TurnCount != 0 {
+		t.Fatalf("REPEAT block must not increment TurnCount, got %d", sess.TurnCount)
+	}
+	if sess.StateVersion != initialVer+1 {
+		t.Fatalf("expected StateVersion=%d, got %d", initialVer+1, sess.StateVersion)
+	}
+	if sess.CurrentQuestion == nil || sess.CurrentQuestion.QuestionID != firstQ.QuestionID {
+		t.Fatalf("REPEAT block should keep previous question, got %+v", sess.CurrentQuestion)
+	}
+	if resRepeat.NextQuestion == nil || resRepeat.NextQuestion.QuestionID != firstQ.QuestionID {
+		t.Fatalf("REPEAT block result should return previous question, got %+v", resRepeat.NextQuestion)
+	}
+
+	// 2. Blocked with UNSPECIFIED: must not increment TurnCount.
+	ai.conductTurnHook = func(_ context.Context, req application.AIConductTurnReq) (application.AIConductTurnResp, error) {
+		return application.AIConductTurnResp{
+			State:        req.State,
+			GuardVerdict: domain.GuardVerdictTooShort,
+			Action:       domain.PolicyActionUnspecified,
+		}, nil
+	}
+	if _, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sessID,
+		RequestID:  "req-block-unspec",
+		AnswerText: "no",
+	}); err != nil {
+		t.Fatalf("SubmitAnswer UNSPECIFIED: %v", err)
+	}
+	sess, _ = repo.GetSession(ctx, sessID)
+	if sess.TurnCount != 0 {
+		t.Fatalf("UNSPECIFIED block must not increment TurnCount, got %d", sess.TurnCount)
+	}
+
+	// 3. Second consecutive block (non-REPEAT, e.g. ADVANCE): increments TurnCount and moves to next question.
+	nextQ := &domain.QuestionPrompt{
+		QuestionID:   "q-next-2",
+		CardID:       "card-2",
+		SkillID:      "postgres",
+		SkillName:    "PostgreSQL",
+		QuestionText: "Explain GIN vs B-Tree.",
+		PolicyAction: domain.PolicyActionAdvance,
+	}
+	ai.conductTurnHook = func(_ context.Context, req application.AIConductTurnReq) (application.AIConductTurnResp, error) {
+		return application.AIConductTurnResp{
+			State:        req.State,
+			GuardVerdict: domain.GuardVerdictTooShort,
+			GuardMessage: "Moving on.",
+			Action:       domain.PolicyActionAdvance,
+			NextQuestion: nextQ,
+		}, nil
+	}
+	resAdvance, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sessID,
+		RequestID:  "req-block-advance",
+		AnswerText: "still ok",
+	})
+	if err != nil {
+		t.Fatalf("SubmitAnswer blocked ADVANCE: %v", err)
+	}
+	sess, _ = repo.GetSession(ctx, sessID)
+	if sess.TurnCount != 1 {
+		t.Fatalf("non-REPEAT block must increment TurnCount to 1, got %d", sess.TurnCount)
+	}
+	if sess.CurrentQuestion == nil || sess.CurrentQuestion.QuestionID != "q-next-2" {
+		t.Fatalf("expected CurrentQuestion=q-next-2, got %+v", sess.CurrentQuestion)
+	}
+	if resAdvance.NextQuestion == nil || resAdvance.NextQuestion.QuestionID != "q-next-2" {
+		t.Fatalf("expected result NextQuestion=q-next-2, got %+v", resAdvance.NextQuestion)
+	}
+
+	// Idempotent replay of the counted blocked turn must not re-invoke AI or double-count.
+	callsBeforeReplay := ai.turnCalls.Load()
+	verBeforeReplay := sess.StateVersion
+	resReplay, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sessID,
+		RequestID:  "req-block-advance",
+		AnswerText: "still ok",
+	})
+	if err != nil {
+		t.Fatalf("SubmitAnswer replay: %v", err)
+	}
+	if ai.turnCalls.Load() != callsBeforeReplay {
+		t.Fatalf("idempotent replay must not re-invoke AI")
+	}
+	sess, _ = repo.GetSession(ctx, sessID)
+	if sess.TurnCount != 1 || sess.StateVersion != verBeforeReplay {
+		t.Fatalf("idempotent replay mutated TurnCount=%d StateVersion=%d", sess.TurnCount, sess.StateVersion)
+	}
+	if resReplay.NextQuestion == nil || resReplay.NextQuestion.QuestionID != "q-next-2" {
+		t.Fatalf("unexpected replay result: %+v", resReplay)
+	}
+
+	// 4. Blocked turn that finishes the session: increments TurnCount and leaves no current question.
+	ai.conductTurnHook = func(_ context.Context, req application.AIConductTurnReq) (application.AIConductTurnResp, error) {
+		return application.AIConductTurnResp{
+			State:           req.State,
+			GuardVerdict:    domain.GuardVerdictTooShort,
+			GuardMessage:    "Session ended.",
+			Action:          domain.PolicyActionEndSession,
+			SessionFinished: true,
+		}, nil
+	}
+	resEnd, err := svc.SubmitAnswer(ctx, application.SubmitAnswerInput{
+		SessionID:  sessID,
+		RequestID:  "req-block-end",
+		AnswerText: "bye",
+	})
+	if err != nil {
+		t.Fatalf("SubmitAnswer blocked END_SESSION: %v", err)
+	}
+	if !resEnd.IsCompleted || resEnd.Status != domain.SessionStatusCompleted {
+		t.Fatalf("expected session completed, got %+v", resEnd)
+	}
+	if resEnd.NextQuestion != nil {
+		t.Fatalf("blocked turn finishing session must return nil NextQuestion, got %+v", resEnd.NextQuestion)
+	}
+	sess, _ = repo.GetSession(ctx, sessID)
+	if sess.TurnCount != 2 {
+		t.Fatalf("blocked END_SESSION must increment TurnCount to 2, got %d", sess.TurnCount)
+	}
+	if sess.CurrentQuestion != nil {
+		t.Fatalf("blocked turn finishing session must leave CurrentQuestion nil, got %+v", sess.CurrentQuestion)
+	}
+}
