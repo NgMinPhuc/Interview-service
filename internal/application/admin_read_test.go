@@ -114,9 +114,9 @@ func TestAdminGetReport_ViewsAndAuditLog(t *testing.T) {
 		t.Fatalf("expected ErrPermissionDenied for CANDIDATE, got %v", err)
 	}
 
-	// Existing GetReport is NOT relaxed for ADMIN.
-	if _, err := svc.GetReport(userCtx("admin-1", domain.RoleAdmin), sessID); !errors.Is(err, domain.ErrPermissionDenied) {
-		t.Fatalf("expected GetReport to deny non-owner ADMIN, got %v", err)
+	// Existing GetReport is NOT relaxed for ADMIN (indistinguishable from unknown session).
+	if _, err := svc.GetReport(userCtx("admin-1", domain.RoleAdmin), sessID); !errors.Is(err, domain.ErrSessionNotFound) {
+		t.Fatalf("expected GetReport to return ErrSessionNotFound for non-owner ADMIN, got %v", err)
 	}
 
 	// Invalid view rejected.
