@@ -397,8 +397,10 @@ type SessionSummary struct {
 	RecruiterSummary string                 `protobuf:"bytes,11,opt,name=recruiter_summary,json=recruiterSummary,proto3" json:"recruiter_summary,omitempty"`
 	AdminNotes       string                 `protobuf:"bytes,12,opt,name=admin_notes,json=adminNotes,proto3" json:"admin_notes,omitempty"`
 	Disclaimer       string                 `protobuf:"bytes,13,opt,name=disclaimer,proto3" json:"disclaimer,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Number of turns chosen at start, 0 when unknown (sessions older than this field).
+	MaxTurns      int32 `protobuf:"varint,14,opt,name=max_turns,json=maxTurns,proto3" json:"max_turns,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SessionSummary) Reset() {
@@ -520,6 +522,13 @@ func (x *SessionSummary) GetDisclaimer() string {
 		return x.Disclaimer
 	}
 	return ""
+}
+
+func (x *SessionSummary) GetMaxTurns() int32 {
+	if x != nil {
+		return x.MaxTurns
+	}
+	return 0
 }
 
 // SessionReport contains the comprehensive post-interview evaluation and study recommendations.
@@ -1753,7 +1762,7 @@ const file_interview_interview_proto_rawDesc = "" +
 	"skill_name\x18\x02 \x01(\tR\tskillName\x12(\n" +
 	"\x05score\x18\x03 \x01(\v2\x12.common.SkillScoreR\x05score\x12\x1f\n" +
 	"\vturns_asked\x18\x04 \x01(\x05R\n" +
-	"turnsAsked\"\x8f\x04\n" +
+	"turnsAsked\"\xac\x04\n" +
 	"\x0eSessionSummary\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x13\n" +
@@ -1775,7 +1784,8 @@ const file_interview_interview_proto_rawDesc = "" +
 	"adminNotes\x12\x1e\n" +
 	"\n" +
 	"disclaimer\x18\r \x01(\tR\n" +
-	"disclaimer\"\xbc\x04\n" +
+	"disclaimer\x12\x1b\n" +
+	"\tmax_turns\x18\x0e \x01(\x05R\bmaxTurns\"\xbc\x04\n" +
 	"\rSessionReport\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x120\n" +

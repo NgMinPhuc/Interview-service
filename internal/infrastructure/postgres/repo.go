@@ -89,17 +89,17 @@ func (r *Repo) CreateSession(ctx context.Context, s domain.Session, initialTurn 
 	_, err = tx.Exec(ctx, `
 		INSERT INTO sessions (
 			id, user_id, cv_id, jd_id, target_level, status,
-			state, state_version, schema_version, turn_count, overall_score,
+			state, state_version, schema_version, turn_count, max_turns, overall_score,
 			evidence_pending, current_question, skill_scores, out_of_kb_skills,
 			asked_card_ids, started_at, completed_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6,
-			$7, $8, $9, $10, $11,
-			$12, $13, $14, $15,
-			$16, $17, $18
+			$7, $8, $9, $10, $11, $12,
+			$13, $14, $15, $16,
+			$17, $18, $19
 		)`,
 		s.ID, s.UserID, s.CVID, s.JDID, int16(s.TargetLevel), int16(s.Status),
-		stateBytes, s.StateVersion, int32(s.SchemaVersion), s.TurnCount, s.OverallScore,
+		stateBytes, s.StateVersion, int32(s.SchemaVersion), s.TurnCount, s.MaxTurns, s.OverallScore,
 		s.EvidencePending, curQ, scoresJSON, outKBJSON,
 		asked, s.StartedAt.UTC(), s.CompletedAt,
 	)
@@ -123,7 +123,7 @@ func (r *Repo) CreateSession(ctx context.Context, s domain.Session, initialTurn 
 func (r *Repo) GetSession(ctx context.Context, sessionID string) (domain.Session, error) {
 	row := r.pool.QueryRow(ctx, `
 		SELECT id, user_id, cv_id, jd_id, target_level, status,
-		       state, state_version, schema_version, turn_count, overall_score,
+		       state, state_version, schema_version, turn_count, max_turns, overall_score,
 		       evidence_pending, evidence_attempts, evidence_next_at, evidence_failed,
 		       current_question, skill_scores, out_of_kb_skills,
 		       asked_card_ids, started_at, completed_at
@@ -397,7 +397,7 @@ func (r *Repo) ClaimPendingEvidenceSessions(ctx context.Context, now time.Time, 
 			FOR UPDATE SKIP LOCKED
 		)
 		RETURNING id, user_id, cv_id, jd_id, target_level, status,
-		          state, state_version, schema_version, turn_count, overall_score,
+		          state, state_version, schema_version, turn_count, max_turns, overall_score,
 		          evidence_pending, evidence_attempts, evidence_next_at, evidence_failed,
 		          current_question, skill_scores, out_of_kb_skills,
 		          asked_card_ids, started_at, completed_at`,
@@ -489,7 +489,7 @@ func (r *Repo) ListSessions(ctx context.Context, userID string, filter applicati
 	args = append(args, limit+1)
 	query := fmt.Sprintf(`
 		SELECT id, user_id, cv_id, jd_id, target_level, status,
-		       state, state_version, schema_version, turn_count, overall_score,
+		       state, state_version, schema_version, turn_count, max_turns, overall_score,
 		       evidence_pending, evidence_attempts, evidence_next_at, evidence_failed,
 		       current_question, skill_scores, out_of_kb_skills,
 		       asked_card_ids, started_at, completed_at
@@ -658,7 +658,7 @@ func (r *Repo) scanSession(row scanner) (domain.Session, error) {
 	)
 	err := row.Scan(
 		&s.ID, &s.UserID, &s.CVID, &s.JDID, &targetLevel, &status,
-		&s.State, &s.StateVersion, &schemaVer, &s.TurnCount, &s.OverallScore,
+		&s.State, &s.StateVersion, &schemaVer, &s.TurnCount, &s.MaxTurns, &s.OverallScore,
 		&s.EvidencePending, &s.EvidenceAttempts, &evNextAt, &s.EvidenceFailed, &curQBytes, &scoresBytes, &outKBBytes,
 		&s.AskedCardIDs, &s.StartedAt, &completedAt,
 	)

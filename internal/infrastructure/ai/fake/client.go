@@ -137,6 +137,7 @@ func (c *Client) InitSession(ctx context.Context, req application.AIInitSessionR
 	return application.AIInitSessionResp{
 		State:         stateBytes,
 		SchemaVersion: 1,
+		MaxTurns:      maxT,
 		FirstQuestion: &domain.QuestionPrompt{
 			QuestionID:   "q-1",
 			TurnIndex:    1,

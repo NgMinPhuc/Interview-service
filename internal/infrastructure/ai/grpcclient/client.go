@@ -51,6 +51,7 @@ func (c *Client) InitSession(ctx context.Context, req application.AIInitSessionR
 	return application.AIInitSessionResp{
 		State:         stateBytes,
 		SchemaVersion: state.GetSchemaVersion(),
+		MaxTurns:      state.GetMaxTurns(),
 		FirstQuestion: firstQ,
 		InitialScores: scoresFromState(state),
 		OutOfKBSkills: fromProtoSkillRefs(resp.GetOutOfKbSkills()),
