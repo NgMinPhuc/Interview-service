@@ -27,4 +27,5 @@ Defaults work for local dev; see `internal/config/config.go` for the full list.
 | `DATABASE_URL` / `AUTO_MIGRATE` | Postgres DSN (empty = in-memory in dev; required in `prod`) |
 | `IDENTITY_GRPC_ADDR` / `AI_GRPC_ADDR` / `CV_GRPC_ADDR` | Upstream gRPC targets (`localhost:8101`/`8103`/`8104`) |
 | `SERVICE_CLIENT_ID` / `SERVICE_CLIENT_SECRET` | Credentials for `IssueServiceToken` (required in `prod`) |
+| `INTERVIEW_ENCRYPTION_KEY` | Base64 32-byte key; encrypts `sessions.state` (AES-256-GCM). Empty = stored as plaintext |
 | `AI_FAKE` / `CV_FAKE` / `AUTH_FAKE` | Deterministic dev fakes (`false` by default) |
