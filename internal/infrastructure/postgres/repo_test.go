@@ -404,12 +404,19 @@ func TestPostgresStateEncryptionAndCompletionClear(t *testing.T) {
 		t.Fatalf("decrypted state mismatch: got %q, want %q", got.State, plainState)
 	}
 
-	// Reading encrypted row without a key or with wrong key must fail.
+	// Reading encrypted row without a key or with wrong key must fail on GetSession,
+	// but ListSessions only reads summary columns and must still succeed.
 	if _, err := plainRepo.GetSession(ctx, s.ID); err == nil {
 		t.Fatalf("expected error reading encrypted session without key")
 	}
 	if _, err := wrongKeyRepo.GetSession(ctx, s.ID); err == nil {
 		t.Fatalf("expected error reading encrypted session with wrong key")
+	}
+	if page, err := wrongKeyRepo.ListSessions(ctx, s.UserID, application.ListSessionsFilter{PageSize: 10}); err != nil || len(page.Sessions) != 1 || page.Sessions[0].ID != s.ID {
+		t.Fatalf("ListSessions with wrong key should succeed on summary columns: page=%+v err=%v", page, err)
+	}
+	if page, err := plainRepo.ListSessions(ctx, s.UserID, application.ListSessionsFilter{PageSize: 10}); err != nil || len(page.Sessions) != 1 || page.Sessions[0].ID != s.ID {
+		t.Fatalf("ListSessions without key should succeed on summary columns: page=%+v err=%v", page, err)
 	}
 
 	// 2. Completing the session clears state to 0 bytes in the same transaction.
