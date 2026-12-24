@@ -94,6 +94,11 @@ func (s *Service) StartSession(ctx context.Context, in StartSessionInput) (Start
 		askedCards,
 		now,
 	)
+	resolvedMaxTurns := aiResp.MaxTurns
+	if resolvedMaxTurns <= 0 {
+		resolvedMaxTurns = maxTurns
+	}
+	sess.MaxTurns = resolvedMaxTurns
 
 	initialTurn := &domain.Turn{
 		SessionID:     sess.ID,

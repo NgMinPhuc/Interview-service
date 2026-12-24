@@ -104,6 +104,7 @@ type AIInitSessionReq struct {
 type AIInitSessionResp struct {
 	State         []byte
 	SchemaVersion uint32
+	MaxTurns      int32
 	FirstQuestion *domain.QuestionPrompt
 	InitialScores []domain.SkillScoreSummary
 	OutOfKBSkills []domain.SkillRef

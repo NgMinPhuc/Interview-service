@@ -844,3 +844,66 @@ func TestStartSessionTurnLimit(t *testing.T) {
 		t.Fatalf("expected invalid turn_limit not to call AI InitSession")
 	}
 }
+
+func TestStartSessionMaxTurnsPersisted(t *testing.T) {
+	svc, repo, _, _, _ := newTestService(t)
+	ctx := userCtx("user-max-turns")
+
+	// Start with 7 turns -> GetSession and ListSessions return 7.
+	started, err := svc.StartSession(ctx, application.StartSessionInput{
+		CVID:      "11111111-1111-4111-8111-111111111111",
+		JDID:      "22222222-2222-4222-8222-222222222222",
+		TurnLimit: 7,
+	})
+	if err != nil {
+		t.Fatalf("StartSession(turn_limit=7): %v", err)
+	}
+	if started.Session.MaxTurns != 7 {
+		t.Fatalf("StartSession Session.MaxTurns = %d, want 7", started.Session.MaxTurns)
+	}
+
+	got, err := svc.GetSession(ctx, started.Session.ID)
+	if err != nil {
+		t.Fatalf("GetSession: %v", err)
+	}
+	if got.MaxTurns != 7 {
+		t.Fatalf("GetSession MaxTurns = %d, want 7", got.MaxTurns)
+	}
+
+	// Simulate an older row created before max_turns existed (MaxTurns == 0).
+	oldSess := domain.Session{
+		ID:           "99999999-9999-4999-8999-999999999999",
+		UserID:       "user-max-turns",
+		CVID:         "11111111-1111-4111-8111-111111111111",
+		JDID:         "22222222-2222-4222-8222-222222222222",
+		Status:       domain.SessionStatusActive,
+		StateVersion: 1,
+		StartedAt:    time.Now().UTC().Add(-time.Hour),
+	}
+	if err := repo.CreateSession(ctx, oldSess, nil); err != nil {
+		t.Fatalf("CreateSession old row: %v", err)
+	}
+
+	gotOld, err := svc.GetSession(ctx, oldSess.ID)
+	if err != nil {
+		t.Fatalf("GetSession old row: %v", err)
+	}
+	if gotOld.MaxTurns != 0 {
+		t.Fatalf("GetSession old row MaxTurns = %d, want 0", gotOld.MaxTurns)
+	}
+
+	listed, err := svc.ListSessions(ctx, application.ListSessionsInput{PageSize: 10})
+	if err != nil {
+		t.Fatalf("ListSessions: %v", err)
+	}
+	byID := map[string]int32{}
+	for _, s := range listed.Sessions {
+		byID[s.ID] = s.MaxTurns
+	}
+	if byID[started.Session.ID] != 7 {
+		t.Fatalf("ListSessions[%s].MaxTurns = %d, want 7", started.Session.ID, byID[started.Session.ID])
+	}
+	if byID[oldSess.ID] != 0 {
+		t.Fatalf("ListSessions[%s].MaxTurns = %d, want 0", oldSess.ID, byID[oldSess.ID])
+	}
+}

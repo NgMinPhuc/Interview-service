@@ -25,6 +25,7 @@ type Session struct {
 	StateVersion    int64
 	SchemaVersion   uint32
 	TurnCount       int32
+	MaxTurns        int32
 	OverallScore    float64
 	EvidencePending bool
 	// Evidence retry bookkeeping: attempts made, earliest next attempt (nil = now),

@@ -133,6 +133,7 @@ func toProtoSessionSummary(s domain.Session) *interviewpb.SessionSummary {
 		TargetLevel:  commonpb.SkillLevel(s.TargetLevel),
 		Status:       interviewpb.SessionStatus(s.Status),
 		TurnCount:    s.TurnCount,
+		MaxTurns:     s.MaxTurns,
 		OverallScore: s.OverallScore,
 		StartedAt:    timestamppb.New(s.StartedAt),
 	}

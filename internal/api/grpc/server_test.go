@@ -320,3 +320,43 @@ func TestRejectsNULAndInvalidIDsBeforeAIOrDB(t *testing.T) {
 		t.Fatalf("expected InvalidArgument for GetSession non-UUID, got %v", err)
 	}
 }
+
+func TestSessionSummaryMaxTurns(t *testing.T) {
+	h := newBufconnHarness(t)
+	userID := "33333333-3333-4333-8333-333333333333"
+	ctxUser := h.authCtx(t, userID, []string{"CANDIDATE"}, time.Now().Add(time.Hour))
+	ctxAdmin := h.authCtx(t, "77777777-7777-4777-8777-777777777777", []string{"ADMIN"}, time.Now().Add(time.Hour))
+
+	startResp, err := h.client.StartSession(ctxUser, &interviewpb.StartSessionRequest{
+		CvId:      "11111111-1111-4111-8111-111111111111",
+		JdId:      "22222222-2222-4222-8222-222222222222",
+		TurnLimit: 7,
+	})
+	if err != nil {
+		t.Fatalf("StartSession(turn_limit=7): %v", err)
+	}
+
+	listResp, err := h.client.ListSessions(ctxUser, &interviewpb.ListSessionsRequest{
+		Page: &commonpb.PageRequest{PageSize: 10},
+	})
+	if err != nil {
+		t.Fatalf("ListSessions: %v", err)
+	}
+	if len(listResp.GetSessions()) != 1 || listResp.GetSessions()[0].GetSessionId() != startResp.GetSessionId() {
+		t.Fatalf("unexpected ListSessions response: %+v", listResp.GetSessions())
+	}
+	if got := listResp.GetSessions()[0].GetMaxTurns(); got != 7 {
+		t.Fatalf("ListSessions SessionSummary.MaxTurns = %d, want 7", got)
+	}
+
+	adminListResp, err := h.client.AdminListSessions(ctxAdmin, &interviewpb.AdminListSessionsRequest{
+		UserId: userID,
+		Page:   &commonpb.PageRequest{PageSize: 10},
+	})
+	if err != nil {
+		t.Fatalf("AdminListSessions: %v", err)
+	}
+	if len(adminListResp.GetSessions()) != 1 || adminListResp.GetSessions()[0].GetMaxTurns() != 7 {
+		t.Fatalf("AdminListSessions SessionSummary.MaxTurns = %v, want 7", adminListResp.GetSessions())
+	}
+}
