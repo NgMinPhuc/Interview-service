@@ -71,6 +71,8 @@ message SessionSummary {
   string recruiter_summary = 11;
   string admin_notes = 12;
   string disclaimer = 13;
+  // Number of turns chosen at start, 0 when unknown (sessions older than this field).
+  int32 max_turns = 14;
 }
 
 // SessionReport contains the comprehensive post-interview evaluation and study recommendations.
@@ -118,6 +120,8 @@ message StartSessionRequest {
   string jd_id = 2;
   reserved 3, 4;
   reserved "target_level", "max_turns";
+  // Number of counted turns the candidate chose; 0 uses the AI policy default (15 turns).
+  int32 turn_limit = 5;
 }
 
 message StartSessionResponse {

@@ -1,6 +1,8 @@
 package config_test
 
 import (
+	"bytes"
+	"encoding/base64"
 	"strings"
 	"testing"
 	"time"
@@ -124,5 +126,53 @@ func TestLoadDevDefaultsServiceClientID(t *testing.T) {
 	}
 	if cfg.ServiceClientID != "interview-service" {
 		t.Fatalf("want default client id in dev, got %q", cfg.ServiceClientID)
+	}
+}
+
+func TestLoadEncryptionKey(t *testing.T) {
+	// Unset: allowed, key is empty.
+	cfg, err := config.Load(mapEnv(map[string]string{}))
+	if err != nil {
+		t.Fatalf("unset key should succeed: %v", err)
+	}
+	if len(cfg.EncryptionKey) != 0 {
+		t.Fatalf("expected empty EncryptionKey, got %d bytes", len(cfg.EncryptionKey))
+	}
+
+	// Valid 32-byte base64 key.
+	raw := bytes.Repeat([]byte{0x42}, 32)
+	b64 := base64.StdEncoding.EncodeToString(raw)
+	cfg, err = config.Load(mapEnv(map[string]string{"INTERVIEW_ENCRYPTION_KEY": b64}))
+	if err != nil {
+		t.Fatalf("valid key should succeed: %v", err)
+	}
+	if !bytes.Equal(cfg.EncryptionKey, raw) {
+		t.Fatalf("decoded key mismatch")
+	}
+
+	// Invalid base64: fails without printing the value.
+	badVal := "not-valid-base64-secret-value!!!"
+	_, err = config.Load(mapEnv(map[string]string{"INTERVIEW_ENCRYPTION_KEY": badVal}))
+	if err == nil {
+		t.Fatalf("expected error for invalid base64 key")
+	}
+	if !strings.Contains(err.Error(), "INTERVIEW_ENCRYPTION_KEY") {
+		t.Fatalf("expected error to mention INTERVIEW_ENCRYPTION_KEY, got %v", err)
+	}
+	if strings.Contains(err.Error(), badVal) {
+		t.Fatalf("error must not print key value: %v", err)
+	}
+
+	// Wrong length (16 bytes): fails without printing the value.
+	shortVal := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x01}, 16))
+	_, err = config.Load(mapEnv(map[string]string{"INTERVIEW_ENCRYPTION_KEY": shortVal}))
+	if err == nil {
+		t.Fatalf("expected error for 16-byte key")
+	}
+	if !strings.Contains(err.Error(), "INTERVIEW_ENCRYPTION_KEY") {
+		t.Fatalf("expected error to mention INTERVIEW_ENCRYPTION_KEY, got %v", err)
+	}
+	if strings.Contains(err.Error(), shortVal) {
+		t.Fatalf("error must not print key value: %v", err)
 	}
 }

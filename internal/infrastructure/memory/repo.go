@@ -13,27 +13,48 @@ import (
 	"github.com/NgMinPhuc/Interview-service/internal/domain"
 )
 
+const purgedUserTTL = time.Hour
+
 // Repo is an in-memory implementation of application.SessionRepo.
 type Repo struct {
-	mu         sync.RWMutex
-	sessions   map[string]domain.Session
-	turns      map[string][]domain.Turn // sessionID -> turns
-	reports    map[string]domain.Report // sessionID -> report
-	accessLogs []domain.ReportAccessLog
+	mu          sync.RWMutex
+	sessions    map[string]domain.Session
+	turns       map[string][]domain.Turn // sessionID -> turns
+	reports     map[string]domain.Report // sessionID -> report
+	purgedUsers map[string]time.Time     // userID -> purged_at
+	accessLogs  []domain.ReportAccessLog
+	clock       func() time.Time
 }
 
 // NewRepo constructs an empty in-memory SessionRepo.
 func NewRepo() *Repo {
 	return &Repo{
-		sessions: map[string]domain.Session{},
-		turns:    map[string][]domain.Turn{},
-		reports:  map[string]domain.Report{},
+		sessions:    map[string]domain.Session{},
+		turns:       map[string][]domain.Turn{},
+		reports:     map[string]domain.Report{},
+		purgedUsers: map[string]time.Time{},
+		clock:       time.Now,
 	}
+}
+
+// SetClock overrides the wall clock used for purge mark TTL checks in tests.
+func (r *Repo) SetClock(fn func() time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if fn == nil {
+		r.clock = time.Now
+		return
+	}
+	r.clock = fn
 }
 
 func (r *Repo) CreateSession(_ context.Context, s domain.Session, initialTurn *domain.Turn) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	now := r.clock().UTC()
+	if purgedAt, purged := r.purgedUsers[s.UserID]; purged && now.Sub(purgedAt) < purgedUserTTL {
+		return domain.ErrUserPurged
+	}
 	r.sessions[s.ID] = cloneSession(s)
 	if initialTurn != nil {
 		cp := *initialTurn
@@ -247,6 +268,13 @@ func (r *Repo) ListUserAskedCardIDs(_ context.Context, userID string) ([]string,
 func (r *Repo) PurgeUser(_ context.Context, userID string) (int32, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	now := r.clock().UTC()
+	for uid, purgedAt := range r.purgedUsers {
+		if now.Sub(purgedAt) >= purgedUserTTL {
+			delete(r.purgedUsers, uid)
+		}
+	}
+	r.purgedUsers[userID] = now
 	var deleted int32
 	for id, s := range r.sessions {
 		if s.UserID == userID {

@@ -9,8 +9,9 @@ import (
 
 // StartSessionInput holds the request fields for StartSession.
 type StartSessionInput struct {
-	CVID string
-	JDID string
+	CVID      string
+	JDID      string
+	TurnLimit int32
 }
 
 // StartSessionResult is returned by StartSession.
@@ -27,6 +28,9 @@ func (s *Service) StartSession(ctx context.Context, in StartSessionInput) (Start
 		return StartSessionResult{}, err
 	}
 	if err := domain.ValidateStartInput(in.CVID, in.JDID); err != nil {
+		return StartSessionResult{}, err
+	}
+	if err := domain.ValidateTurnLimit(in.TurnLimit); err != nil {
 		return StartSessionResult{}, err
 	}
 
@@ -48,6 +52,11 @@ func (s *Service) StartSession(ctx context.Context, in StartSessionInput) (Start
 		return StartSessionResult{}, fmt.Errorf("list asked cards: %w", err)
 	}
 
+	maxTurns := s.opt.DefaultMaxTurns
+	if in.TurnLimit > 0 {
+		maxTurns = in.TurnLimit
+	}
+
 	sessionID := s.ids.NewID()
 	aiCtx, cancelAI := context.WithTimeout(ctx, s.opt.InitTimeout)
 	defer cancelAI()
@@ -55,7 +64,7 @@ func (s *Service) StartSession(ctx context.Context, in StartSessionInput) (Start
 		SessionID:              sessionID,
 		Profile:                profile,
 		PreviouslyAskedCardIDs: prevCards,
-		MaxTurns:               s.opt.DefaultMaxTurns,
+		MaxTurns:               maxTurns,
 	})
 	if err != nil {
 		return StartSessionResult{}, fmt.Errorf("ai init session: %w", err)
@@ -85,6 +94,11 @@ func (s *Service) StartSession(ctx context.Context, in StartSessionInput) (Start
 		askedCards,
 		now,
 	)
+	resolvedMaxTurns := aiResp.MaxTurns
+	if resolvedMaxTurns <= 0 {
+		resolvedMaxTurns = maxTurns
+	}
+	sess.MaxTurns = resolvedMaxTurns
 
 	initialTurn := &domain.Turn{
 		SessionID:     sess.ID,

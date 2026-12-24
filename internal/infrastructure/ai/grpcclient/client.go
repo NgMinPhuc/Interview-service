@@ -4,6 +4,7 @@ package grpcclient
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -39,7 +40,7 @@ func (c *Client) InitSession(ctx context.Context, req application.AIInitSessionR
 	}
 	resp, err := c.stub.InitSession(ctx, pbReq)
 	if err != nil {
-		return application.AIInitSessionResp{}, mapAIError("InitSession", err)
+		return application.AIInitSessionResp{}, mapAIError(ctx, "InitSession", err)
 	}
 	stateBytes, err := proto.Marshal(resp.GetState())
 	if err != nil {
@@ -50,6 +51,7 @@ func (c *Client) InitSession(ctx context.Context, req application.AIInitSessionR
 	return application.AIInitSessionResp{
 		State:         stateBytes,
 		SchemaVersion: state.GetSchemaVersion(),
+		MaxTurns:      state.GetMaxTurns(),
 		FirstQuestion: firstQ,
 		InitialScores: scoresFromState(state),
 		OutOfKBSkills: fromProtoSkillRefs(resp.GetOutOfKbSkills()),
@@ -69,7 +71,7 @@ func (c *Client) ConductTurn(ctx context.Context, req application.AIConductTurnR
 		AnswerText: req.AnswerText,
 	})
 	if err != nil {
-		return application.AIConductTurnResp{}, mapAIError("ConductTurn", err)
+		return application.AIConductTurnResp{}, mapAIError(ctx, "ConductTurn", err)
 	}
 	newState := resp.GetState()
 	stateBytes, err := proto.Marshal(newState)
@@ -129,7 +131,7 @@ func (c *Client) BuildReport(ctx context.Context, req application.AIBuildReportR
 	}
 	resp, err := c.stub.BuildReport(ctx, &aipb.BuildReportRequest{State: &state})
 	if err != nil {
-		return application.AIBuildReportResp{}, mapAIError("BuildReport", err)
+		return application.AIBuildReportResp{}, mapAIError(ctx, "BuildReport", err)
 	}
 	return application.AIBuildReportResp{
 		SessionID:     resp.GetSessionId(),
@@ -180,7 +182,10 @@ func fromProtoReportRecord(rec *aipb.ReportRecord) *domain.ReportRecord {
 	}
 }
 
-func mapAIError(rpc string, err error) error {
+func mapAIError(ctx context.Context, rpc string, err error) error {
+	if errors.Is(ctx.Err(), context.Canceled) && (status.Code(err) == codes.Canceled || errors.Is(err, context.Canceled)) {
+		return fmt.Errorf("ai %s: %v: %w", rpc, err, context.Canceled)
+	}
 	switch status.Code(err) {
 	case codes.DeadlineExceeded:
 		return fmt.Errorf("ai %s: %v: %w", rpc, err, domain.ErrAITimeout)
@@ -188,6 +193,10 @@ func mapAIError(rpc string, err error) error {
 		return fmt.Errorf("ai %s: %v: %w", rpc, err, domain.ErrAIUnavailable)
 	case codes.ResourceExhausted:
 		return fmt.Errorf("ai %s: %v: %w", rpc, err, domain.ErrAIResourceExhausted)
+	case codes.InvalidArgument:
+		return fmt.Errorf("ai %s: %v: %w", rpc, err, domain.ErrInvalidArgument)
+	case codes.FailedPrecondition:
+		return fmt.Errorf("ai %s: %v: %w", rpc, err, domain.ErrAIFailedPrecondition)
 	default:
 		return fmt.Errorf("ai %s: %v: %w", rpc, err, domain.ErrAIFailed)
 	}

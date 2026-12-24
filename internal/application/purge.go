@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/NgMinPhuc/Interview-service/internal/domain"
@@ -26,8 +25,8 @@ func (s *Service) PurgeUser(ctx context.Context, userID string) (PurgeUserResult
 	if !p.HasRole(domain.RoleService) && !p.HasRole(domain.RoleAdmin) {
 		return PurgeUserResult{}, fmt.Errorf("purge_user requires SERVICE or ADMIN role: %w", domain.ErrPermissionDenied)
 	}
-	if strings.TrimSpace(userID) == "" {
-		return PurgeUserResult{}, domain.Invalid("user_id", "must not be empty")
+	if err := domain.ValidateID("user_id", userID); err != nil {
+		return PurgeUserResult{}, err
 	}
 	deleted, err := s.repo.PurgeUser(ctx, userID)
 	if err != nil {

@@ -73,6 +73,9 @@ func (s *Service) listSessionsForUser(ctx context.Context, userID string, in Lis
 	if size > maxPageSize {
 		size = maxPageSize
 	}
+	if err := domain.ValidateNoNUL("page_token", in.PageToken); err != nil {
+		return ListSessionsResult{}, err
+	}
 	var cursor *SessionCursor
 	if in.PageToken != "" {
 		c, err := decodePageToken(in.PageToken)

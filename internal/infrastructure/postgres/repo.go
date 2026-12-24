@@ -16,15 +16,32 @@ import (
 	"github.com/NgMinPhuc/Interview-service/internal/infrastructure/codec"
 )
 
+const purgedUserTTL = time.Hour
+
+// RepoOption configures optional behavior on Repo.
+type RepoOption func(*Repo)
+
+// WithStateCipher enables AES-256-GCM encryption at rest for sessions.state.
+func WithStateCipher(c *StateCipher) RepoOption {
+	return func(r *Repo) { r.stateCipher = c }
+}
+
 // Repo implements application.SessionRepo on PostgreSQL using pgx.
 type Repo struct {
-	pool  *pgxpool.Pool
-	codec codec.ProtoReportCodec
+	pool        *pgxpool.Pool
+	codec       codec.ProtoReportCodec
+	stateCipher *StateCipher
 }
 
 // NewRepo constructs a Postgres SessionRepo backed by pool.
-func NewRepo(pool *pgxpool.Pool) *Repo {
-	return &Repo{pool: pool}
+func NewRepo(pool *pgxpool.Pool, opts ...RepoOption) *Repo {
+	r := &Repo{pool: pool}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(r)
+		}
+	}
+	return r
 }
 
 // CreateSession inserts a new session and its optional opening turn in a single transaction.
@@ -45,6 +62,10 @@ func (r *Repo) CreateSession(ctx context.Context, s domain.Session, initialTurn 
 	if asked == nil {
 		asked = []string{}
 	}
+	stateBytes, err := r.stateCipher.Encrypt(s.ID, s.State)
+	if err != nil {
+		return fmt.Errorf("encrypt session state: %w", err)
+	}
 
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -52,20 +73,33 @@ func (r *Repo) CreateSession(ctx context.Context, s domain.Session, initialTurn 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	// Serialize against concurrent PurgeUser for the same user_id so no orphan
+	// session can be inserted in the window between purge and start.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, s.UserID); err != nil {
+		return fmt.Errorf("lock user for create session: %w", err)
+	}
+	var purged bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM purged_users WHERE user_id = $1 AND purged_at > $2)`, s.UserID, time.Now().UTC().Add(-purgedUserTTL)).Scan(&purged); err != nil {
+		return fmt.Errorf("check purged user: %w", err)
+	}
+	if purged {
+		return domain.ErrUserPurged
+	}
+
 	_, err = tx.Exec(ctx, `
 		INSERT INTO sessions (
 			id, user_id, cv_id, jd_id, target_level, status,
-			state, state_version, schema_version, turn_count, overall_score,
+			state, state_version, schema_version, turn_count, max_turns, overall_score,
 			evidence_pending, current_question, skill_scores, out_of_kb_skills,
 			asked_card_ids, started_at, completed_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6,
-			$7, $8, $9, $10, $11,
-			$12, $13, $14, $15,
-			$16, $17, $18
+			$7, $8, $9, $10, $11, $12,
+			$13, $14, $15, $16,
+			$17, $18, $19
 		)`,
 		s.ID, s.UserID, s.CVID, s.JDID, int16(s.TargetLevel), int16(s.Status),
-		s.State, s.StateVersion, int32(s.SchemaVersion), s.TurnCount, s.OverallScore,
+		stateBytes, s.StateVersion, int32(s.SchemaVersion), s.TurnCount, s.MaxTurns, s.OverallScore,
 		s.EvidencePending, curQ, scoresJSON, outKBJSON,
 		asked, s.StartedAt.UTC(), s.CompletedAt,
 	)
@@ -89,13 +123,13 @@ func (r *Repo) CreateSession(ctx context.Context, s domain.Session, initialTurn 
 func (r *Repo) GetSession(ctx context.Context, sessionID string) (domain.Session, error) {
 	row := r.pool.QueryRow(ctx, `
 		SELECT id, user_id, cv_id, jd_id, target_level, status,
-		       state, state_version, schema_version, turn_count, overall_score,
+		       state, state_version, schema_version, turn_count, max_turns, overall_score,
 		       evidence_pending, evidence_attempts, evidence_next_at, evidence_failed,
 		       current_question, skill_scores, out_of_kb_skills,
 		       asked_card_ids, started_at, completed_at
 		FROM sessions
 		WHERE id = $1`, sessionID)
-	return scanSession(row)
+	return r.scanSession(row)
 }
 
 // GetTurnByRequestID looks up a previously recorded turn by its idempotency request_id.
@@ -178,6 +212,11 @@ func (r *Repo) SaveTurnAndSession(ctx context.Context, expectedVersion int64, s 
 		asked = []string{}
 	}
 
+	stateBytes, err := r.stateCipher.Encrypt(s.ID, s.State)
+	if err != nil {
+		return fmt.Errorf("encrypt session state: %w", err)
+	}
+
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
@@ -194,7 +233,7 @@ func (r *Repo) SaveTurnAndSession(ctx context.Context, expectedVersion int64, s 
 		    skill_scores = $7,
 		    asked_card_ids = $8
 		WHERE id = $1 AND state_version = $9`,
-		s.ID, s.State, s.StateVersion, int32(s.SchemaVersion), s.TurnCount,
+		s.ID, stateBytes, s.StateVersion, int32(s.SchemaVersion), s.TurnCount,
 		curQ, scoresJSON, asked, expectedVersion,
 	)
 	if err != nil {
@@ -252,7 +291,8 @@ func (r *Repo) CompleteSessionWithReport(ctx context.Context, expectedVersion in
 		    current_question = NULL,
 		    evidence_pending = $5,
 		    state_version = $6,
-		    evidence_next_at = $8
+		    evidence_next_at = $8,
+		    state = ''::bytea
 		WHERE id = $1 AND state_version = $7`,
 		s.ID, int16(s.Status), s.OverallScore, s.CompletedAt,
 		s.EvidencePending, s.StateVersion, expectedVersion, s.EvidenceNextAt,
@@ -357,7 +397,7 @@ func (r *Repo) ClaimPendingEvidenceSessions(ctx context.Context, now time.Time, 
 			FOR UPDATE SKIP LOCKED
 		)
 		RETURNING id, user_id, cv_id, jd_id, target_level, status,
-		          state, state_version, schema_version, turn_count, overall_score,
+		          state, state_version, schema_version, turn_count, max_turns, overall_score,
 		          evidence_pending, evidence_attempts, evidence_next_at, evidence_failed,
 		          current_question, skill_scores, out_of_kb_skills,
 		          asked_card_ids, started_at, completed_at`,
@@ -369,7 +409,7 @@ func (r *Repo) ClaimPendingEvidenceSessions(ctx context.Context, now time.Time, 
 
 	var out []domain.Session
 	for rows.Next() {
-		s, err := scanSession(rows)
+		s, err := r.scanSession(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -449,7 +489,7 @@ func (r *Repo) ListSessions(ctx context.Context, userID string, filter applicati
 	args = append(args, limit+1)
 	query := fmt.Sprintf(`
 		SELECT id, user_id, cv_id, jd_id, target_level, status,
-		       state, state_version, schema_version, turn_count, overall_score,
+		       state_version, schema_version, turn_count, max_turns, overall_score,
 		       evidence_pending, evidence_attempts, evidence_next_at, evidence_failed,
 		       current_question, skill_scores, out_of_kb_skills,
 		       asked_card_ids, started_at, completed_at
@@ -466,7 +506,7 @@ func (r *Repo) ListSessions(ctx context.Context, userID string, filter applicati
 
 	var sessions []domain.Session
 	for rows.Next() {
-		s, err := scanSession(rows)
+		s, err := r.scanSessionSummary(rows)
 		if err != nil {
 			return application.ListSessionsPage{}, err
 		}
@@ -509,11 +549,37 @@ func (r *Repo) ListUserAskedCardIDs(ctx context.Context, userID string) ([]strin
 	return cards, rows.Err()
 }
 
-// PurgeUser deletes all sessions (cascading turns and reports) for userID.
+// PurgeUser records userID in purged_users and deletes all sessions (cascading
+// turns and reports) for userID in a single transaction serialized against
+// CreateSession via an advisory lock on userID.
 func (r *Repo) PurgeUser(ctx context.Context, userID string) (int32, error) {
-	tag, err := r.pool.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID)
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, userID); err != nil {
+		return 0, fmt.Errorf("lock user for purge: %w", err)
+	}
+	now := time.Now().UTC()
+	if _, err := tx.Exec(ctx, `DELETE FROM purged_users WHERE purged_at <= $1`, now.Add(-purgedUserTTL)); err != nil {
+		return 0, fmt.Errorf("prune expired purged users: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO purged_users (user_id, purged_at)
+		VALUES ($1, $2)
+		ON CONFLICT (user_id) DO UPDATE SET purged_at = EXCLUDED.purged_at`,
+		userID, now,
+	); err != nil {
+		return 0, fmt.Errorf("record purged user: %w", err)
+	}
+	tag, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID)
 	if err != nil {
 		return 0, fmt.Errorf("purge user: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("commit purge user: %w", err)
 	}
 	return int32(tag.RowsAffected()), nil
 }
@@ -578,7 +644,15 @@ type scanner interface {
 	Scan(dest ...any) error
 }
 
-func scanSession(row scanner) (domain.Session, error) {
+func (r *Repo) scanSessionSummary(row scanner) (domain.Session, error) {
+	return r.scanSessionRow(row, false)
+}
+
+func (r *Repo) scanSession(row scanner) (domain.Session, error) {
+	return r.scanSessionRow(row, true)
+}
+
+func (r *Repo) scanSessionRow(row scanner, includeState bool) (domain.Session, error) {
 	var (
 		s           domain.Session
 		targetLevel int16
@@ -590,17 +664,33 @@ func scanSession(row scanner) (domain.Session, error) {
 		completedAt *time.Time
 		evNextAt    *time.Time
 	)
-	err := row.Scan(
-		&s.ID, &s.UserID, &s.CVID, &s.JDID, &targetLevel, &status,
-		&s.State, &s.StateVersion, &schemaVer, &s.TurnCount, &s.OverallScore,
-		&s.EvidencePending, &s.EvidenceAttempts, &evNextAt, &s.EvidenceFailed, &curQBytes, &scoresBytes, &outKBBytes,
-		&s.AskedCardIDs, &s.StartedAt, &completedAt,
-	)
+	var err error
+	if includeState {
+		err = row.Scan(
+			&s.ID, &s.UserID, &s.CVID, &s.JDID, &targetLevel, &status,
+			&s.State, &s.StateVersion, &schemaVer, &s.TurnCount, &s.MaxTurns, &s.OverallScore,
+			&s.EvidencePending, &s.EvidenceAttempts, &evNextAt, &s.EvidenceFailed, &curQBytes, &scoresBytes, &outKBBytes,
+			&s.AskedCardIDs, &s.StartedAt, &completedAt,
+		)
+	} else {
+		err = row.Scan(
+			&s.ID, &s.UserID, &s.CVID, &s.JDID, &targetLevel, &status,
+			&s.StateVersion, &schemaVer, &s.TurnCount, &s.MaxTurns, &s.OverallScore,
+			&s.EvidencePending, &s.EvidenceAttempts, &evNextAt, &s.EvidenceFailed, &curQBytes, &scoresBytes, &outKBBytes,
+			&s.AskedCardIDs, &s.StartedAt, &completedAt,
+		)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Session{}, domain.ErrSessionNotFound
 	}
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("scan session: %w", err)
+	}
+	if includeState {
+		s.State, err = r.stateCipher.Decrypt(s.ID, s.State)
+		if err != nil {
+			return domain.Session{}, fmt.Errorf("decrypt session state: %w", err)
+		}
 	}
 	s.TargetLevel = domain.SkillLevel(targetLevel)
 	s.Status = domain.SessionStatus(status)

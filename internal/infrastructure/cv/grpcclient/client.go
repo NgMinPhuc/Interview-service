@@ -3,6 +3,7 @@ package grpcclient
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"google.golang.org/grpc"
@@ -32,7 +33,7 @@ func (c *Client) GetProfile(ctx context.Context, cvID, jdID string) (domain.Cand
 		JdId: jdID,
 	})
 	if err != nil {
-		return domain.CandidateProfile{}, mapCVError("GetProfile", err)
+		return domain.CandidateProfile{}, mapCVError(ctx, "GetProfile", err)
 	}
 	p := resp.GetProfile()
 	if p == nil {
@@ -88,15 +89,20 @@ func (c *Client) PushSessionEvidence(ctx context.Context, req application.CVPush
 		Evidences: evidences,
 	})
 	if err != nil {
-		return 0, mapCVPushError(err)
+		return 0, mapCVPushError(ctx, err)
 	}
 	return resp.GetStoredCount(), nil
 }
 
-func mapCVError(rpc string, err error) error {
+func mapCVError(ctx context.Context, rpc string, err error) error {
+	if errors.Is(ctx.Err(), context.Canceled) && (status.Code(err) == codes.Canceled || errors.Is(err, context.Canceled)) {
+		return fmt.Errorf("cv %s: %v: %w", rpc, err, context.Canceled)
+	}
 	switch status.Code(err) {
 	case codes.NotFound:
 		return fmt.Errorf("cv %s: %v: %w", rpc, err, domain.ErrCVNotFound)
+	case codes.InvalidArgument:
+		return fmt.Errorf("cv %s: %v: %w", rpc, err, domain.ErrInvalidArgument)
 	case codes.PermissionDenied:
 		return fmt.Errorf("cv %s: %v: %w", rpc, err, domain.ErrPermissionDenied)
 	case codes.Unauthenticated:
@@ -110,11 +116,14 @@ func mapCVError(rpc string, err error) error {
 // fix (NOT_FOUND, INVALID_ARGUMENT) also wrap domain.ErrCVRejected so callers
 // stop retrying. UNAUTHENTICATED and PERMISSION_DENIED stay transient: they can
 // come from a stale token or a temporary Identity/CV misconfiguration.
-func mapCVPushError(err error) error {
+func mapCVPushError(ctx context.Context, err error) error {
+	if errors.Is(ctx.Err(), context.Canceled) && (status.Code(err) == codes.Canceled || errors.Is(err, context.Canceled)) {
+		return fmt.Errorf("cv PushSessionEvidence: %v: %w", err, context.Canceled)
+	}
 	switch status.Code(err) {
 	case codes.NotFound, codes.InvalidArgument:
-		return fmt.Errorf("%w: %w", domain.ErrCVRejected, mapCVError("PushSessionEvidence", err))
+		return fmt.Errorf("%w: %w", domain.ErrCVRejected, mapCVError(ctx, "PushSessionEvidence", err))
 	default:
-		return mapCVError("PushSessionEvidence", err)
+		return mapCVError(ctx, "PushSessionEvidence", err)
 	}
 }
