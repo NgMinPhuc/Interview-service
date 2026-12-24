@@ -162,9 +162,9 @@ func TestAllSevenRPCsAndAuthInterceptor(t *testing.T) {
 		t.Fatalf("unexpected StartSessionResponse: %+v", startResp)
 	}
 
-	// 3. Cross-user access denied.
-	if _, err := h.client.GetSession(ctxB, &interviewpb.GetSessionRequest{SessionId: sid}); status.Code(err) != codes.PermissionDenied {
-		t.Fatalf("expected PermissionDenied for cross-user GetSession, got %v", status.Code(err))
+	// 3. Cross-user access denied (indistinguishable from unknown session).
+	if _, err := h.client.GetSession(ctxB, &interviewpb.GetSessionRequest{SessionId: sid}); status.Code(err) != codes.NotFound {
+		t.Fatalf("expected NotFound for cross-user GetSession, got %v", status.Code(err))
 	}
 
 	// 4. SubmitAnswer + idempotent retry.
@@ -358,5 +358,35 @@ func TestSessionSummaryMaxTurns(t *testing.T) {
 	}
 	if len(adminListResp.GetSessions()) != 1 || adminListResp.GetSessions()[0].GetMaxTurns() != 7 {
 		t.Fatalf("AdminListSessions SessionSummary.MaxTurns = %v, want 7", adminListResp.GetSessions())
+	}
+}
+
+func TestNotOwnedSessionIndistinguishableFromUnknown(t *testing.T) {
+	h := newBufconnHarness(t)
+	ctxA := h.authCtx(t, "33333333-3333-4333-8333-333333333333", []string{"CANDIDATE"}, time.Now().Add(time.Hour))
+	ctxB := h.authCtx(t, "44444444-4444-4444-8444-444444444444", []string{"CANDIDATE"}, time.Now().Add(time.Hour))
+
+	startResp, err := h.client.StartSession(ctxA, &interviewpb.StartSessionRequest{
+		CvId: "11111111-1111-4111-8111-111111111111",
+		JdId: "22222222-2222-4222-8222-222222222222",
+	})
+	if err != nil {
+		t.Fatalf("StartSession: %v", err)
+	}
+
+	_, errNotOwned := h.client.GetSession(ctxB, &interviewpb.GetSessionRequest{
+		SessionId: startResp.GetSessionId(),
+	})
+	_, errUnknown := h.client.GetSession(ctxB, &interviewpb.GetSessionRequest{
+		SessionId: "99999999-9999-4999-8999-999999999999",
+	})
+
+	stNotOwned := status.Convert(errNotOwned)
+	stUnknown := status.Convert(errUnknown)
+	if stNotOwned.Code() != codes.NotFound || stUnknown.Code() != codes.NotFound {
+		t.Fatalf("codes = (%v, %v), want both NotFound", stNotOwned.Code(), stUnknown.Code())
+	}
+	if stNotOwned.Message() != stUnknown.Message() {
+		t.Fatalf("messages differ: notOwned=%q unknown=%q", stNotOwned.Message(), stUnknown.Message())
 	}
 }

@@ -155,7 +155,8 @@ func (s *Service) loadOwnedSession(ctx context.Context, sessionID string) (domai
 		return domain.Session{}, Principal{}, fmt.Errorf("get session: %w", err)
 	}
 	if !sess.OwnedBy(p.UserID) {
-		return domain.Session{}, Principal{}, fmt.Errorf("session %s not owned by caller: %w", sessionID, domain.ErrPermissionDenied)
+		s.log.InfoContext(ctx, "session ownership denied", "session_id", sessionID)
+		return domain.Session{}, Principal{}, fmt.Errorf("get session: %w", domain.ErrSessionNotFound)
 	}
 	return sess, p, nil
 }
