@@ -489,7 +489,7 @@ func (r *Repo) ListSessions(ctx context.Context, userID string, filter applicati
 	args = append(args, limit+1)
 	query := fmt.Sprintf(`
 		SELECT id, user_id, cv_id, jd_id, target_level, status,
-		       state, state_version, schema_version, turn_count, max_turns, overall_score,
+		       state_version, schema_version, turn_count, max_turns, overall_score,
 		       evidence_pending, evidence_attempts, evidence_next_at, evidence_failed,
 		       current_question, skill_scores, out_of_kb_skills,
 		       asked_card_ids, started_at, completed_at
@@ -506,7 +506,7 @@ func (r *Repo) ListSessions(ctx context.Context, userID string, filter applicati
 
 	var sessions []domain.Session
 	for rows.Next() {
-		s, err := r.scanSession(rows)
+		s, err := r.scanSessionSummary(rows)
 		if err != nil {
 			return application.ListSessionsPage{}, err
 		}
@@ -644,7 +644,15 @@ type scanner interface {
 	Scan(dest ...any) error
 }
 
+func (r *Repo) scanSessionSummary(row scanner) (domain.Session, error) {
+	return r.scanSessionRow(row, false)
+}
+
 func (r *Repo) scanSession(row scanner) (domain.Session, error) {
+	return r.scanSessionRow(row, true)
+}
+
+func (r *Repo) scanSessionRow(row scanner, includeState bool) (domain.Session, error) {
 	var (
 		s           domain.Session
 		targetLevel int16
@@ -656,21 +664,33 @@ func (r *Repo) scanSession(row scanner) (domain.Session, error) {
 		completedAt *time.Time
 		evNextAt    *time.Time
 	)
-	err := row.Scan(
-		&s.ID, &s.UserID, &s.CVID, &s.JDID, &targetLevel, &status,
-		&s.State, &s.StateVersion, &schemaVer, &s.TurnCount, &s.MaxTurns, &s.OverallScore,
-		&s.EvidencePending, &s.EvidenceAttempts, &evNextAt, &s.EvidenceFailed, &curQBytes, &scoresBytes, &outKBBytes,
-		&s.AskedCardIDs, &s.StartedAt, &completedAt,
-	)
+	var err error
+	if includeState {
+		err = row.Scan(
+			&s.ID, &s.UserID, &s.CVID, &s.JDID, &targetLevel, &status,
+			&s.State, &s.StateVersion, &schemaVer, &s.TurnCount, &s.MaxTurns, &s.OverallScore,
+			&s.EvidencePending, &s.EvidenceAttempts, &evNextAt, &s.EvidenceFailed, &curQBytes, &scoresBytes, &outKBBytes,
+			&s.AskedCardIDs, &s.StartedAt, &completedAt,
+		)
+	} else {
+		err = row.Scan(
+			&s.ID, &s.UserID, &s.CVID, &s.JDID, &targetLevel, &status,
+			&s.StateVersion, &schemaVer, &s.TurnCount, &s.MaxTurns, &s.OverallScore,
+			&s.EvidencePending, &s.EvidenceAttempts, &evNextAt, &s.EvidenceFailed, &curQBytes, &scoresBytes, &outKBBytes,
+			&s.AskedCardIDs, &s.StartedAt, &completedAt,
+		)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Session{}, domain.ErrSessionNotFound
 	}
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("scan session: %w", err)
 	}
-	s.State, err = r.stateCipher.Decrypt(s.ID, s.State)
-	if err != nil {
-		return domain.Session{}, fmt.Errorf("decrypt session state: %w", err)
+	if includeState {
+		s.State, err = r.stateCipher.Decrypt(s.ID, s.State)
+		if err != nil {
+			return domain.Session{}, fmt.Errorf("decrypt session state: %w", err)
+		}
 	}
 	s.TargetLevel = domain.SkillLevel(targetLevel)
 	s.Status = domain.SessionStatus(status)
