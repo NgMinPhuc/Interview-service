@@ -416,14 +416,18 @@ type SessionState struct {
 	TotalTurns             int32                    `protobuf:"varint,9,opt,name=total_turns,json=totalTurns,proto3" json:"total_turns,omitempty"`
 	MaxTurns               int32                    `protobuf:"varint,10,opt,name=max_turns,json=maxTurns,proto3" json:"max_turns,omitempty"`
 	ConsecutiveGuardBlocks int32                    `protobuf:"varint,11,opt,name=consecutive_guard_blocks,json=consecutiveGuardBlocks,proto3" json:"consecutive_guard_blocks,omitempty"`
-	// asked_card_ids tracks all cards asked in this session. During InitSession, AI merges
-	// InitSessionRequest.previously_asked_card_ids into asked_card_ids so prior-session cards
-	// are not repeated.
+	// asked_card_ids tracks cards asked in the current session (hard-excluded from re-picking).
 	AskedCardIds    []string            `protobuf:"bytes,12,rep,name=asked_card_ids,json=askedCardIds,proto3" json:"asked_card_ids,omitempty"`
 	SessionFinished bool                `protobuf:"varint,13,opt,name=session_finished,json=sessionFinished,proto3" json:"session_finished,omitempty"`
 	LastAction      common.PolicyAction `protobuf:"varint,14,opt,name=last_action,json=lastAction,proto3,enum=common.PolicyAction" json:"last_action,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// prior_asked_card_ids tracks cards asked in previous sessions (soft-excluded: preferred
+	// unasked, reused when the unasked bank for a skill is exhausted).
+	PriorAskedCardIds []string `protobuf:"bytes,15,rep,name=prior_asked_card_ids,json=priorAskedCardIds,proto3" json:"prior_asked_card_ids,omitempty"`
+	// planned_card_ids are the main cards chosen for this job at session start, at most one per
+	// skill. Empty when no plan was made; cards are then picked by the policy rules alone.
+	PlannedCardIds []string `protobuf:"bytes,16,rep,name=planned_card_ids,json=plannedCardIds,proto3" json:"planned_card_ids,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SessionState) Reset() {
@@ -554,6 +558,20 @@ func (x *SessionState) GetLastAction() common.PolicyAction {
 	return common.PolicyAction(0)
 }
 
+func (x *SessionState) GetPriorAskedCardIds() []string {
+	if x != nil {
+		return x.PriorAskedCardIds
+	}
+	return nil
+}
+
+func (x *SessionState) GetPlannedCardIds() []string {
+	if x != nil {
+		return x.PlannedCardIds
+	}
+	return nil
+}
+
 var File_ai_session_state_proto protoreflect.FileDescriptor
 
 const file_ai_session_state_proto_rawDesc = "" +
@@ -592,7 +610,7 @@ const file_ai_session_state_proto_rawDesc = "" +
 	"\x12current_difficulty\x18\x04 \x01(\x05R\x11currentDifficulty\x12$\n" +
 	"\x0eseen_chunk_ids\x18\x05 \x03(\tR\fseenChunkIds\x124\n" +
 	"\tevidences\x18\x06 \x03(\v2\x16.common.NuggetEvidenceR\tevidences\x12&\n" +
-	"\x0fstudy_chunk_ids\x18\a \x03(\tR\rstudyChunkIds\"\xd5\x05\n" +
+	"\x0fstudy_chunk_ids\x18\a \x03(\tR\rstudyChunkIds\"\xb0\x06\n" +
 	"\fSessionState\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\rR\rschemaVersion\x12\x1d\n" +
 	"\n" +
@@ -612,7 +630,9 @@ const file_ai_session_state_proto_rawDesc = "" +
 	"\x0easked_card_ids\x18\f \x03(\tR\faskedCardIds\x12)\n" +
 	"\x10session_finished\x18\r \x01(\bR\x0fsessionFinished\x125\n" +
 	"\vlast_action\x18\x0e \x01(\x0e2\x14.common.PolicyActionR\n" +
-	"lastAction\x1aN\n" +
+	"lastAction\x12/\n" +
+	"\x14prior_asked_card_ids\x18\x0f \x03(\tR\x11priorAskedCardIds\x12(\n" +
+	"\x10planned_card_ids\x18\x10 \x03(\tR\x0eplannedCardIds\x1aN\n" +
 	"\x10SkillStatesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12$\n" +
 	"\x05value\x18\x02 \x01(\v2\x0e.ai.SkillStateR\x05value:\x028\x01*f\n" +

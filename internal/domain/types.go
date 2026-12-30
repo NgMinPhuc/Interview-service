@@ -198,6 +198,9 @@ type CandidateProfile struct {
 	JDSkills    []JdSkill
 	GapSkillIDs []string
 	CVPassages  []CvPassage
+	// JDTitle and JDText are only forwarded to AI, which chooses questions from them.
+	JDTitle string
+	JDText  string
 }
 
 // QuestionPrompt represents a grounded interview question presented to the candidate.

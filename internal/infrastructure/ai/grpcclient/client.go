@@ -291,6 +291,8 @@ func toProtoProfile(p domain.CandidateProfile) *commonpb.CandidateProfile {
 		JdSkills:    jdSkills,
 		GapSkillIds: p.GapSkillIDs,
 		CvPassages:  passages,
+		JdTitle:     p.JDTitle,
+		JdText:      p.JDText,
 	}
 }
 

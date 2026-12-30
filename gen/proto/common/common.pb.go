@@ -1079,14 +1079,18 @@ func (x *JdSkill) GetWeight() float64 {
 
 // CandidateProfile combines CV and JD analysis outputs used to personalize an interview session.
 type CandidateProfile struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CvId          string                 `protobuf:"bytes,1,opt,name=cv_id,json=cvId,proto3" json:"cv_id,omitempty"`
-	JdId          string                 `protobuf:"bytes,2,opt,name=jd_id,json=jdId,proto3" json:"jd_id,omitempty"`
-	TargetLevel   SkillLevel             `protobuf:"varint,3,opt,name=target_level,json=targetLevel,proto3,enum=common.SkillLevel" json:"target_level,omitempty"`
-	CvSkillIds    []string               `protobuf:"bytes,4,rep,name=cv_skill_ids,json=cvSkillIds,proto3" json:"cv_skill_ids,omitempty"`
-	JdSkills      []*JdSkill             `protobuf:"bytes,5,rep,name=jd_skills,json=jdSkills,proto3" json:"jd_skills,omitempty"`
-	GapSkillIds   []string               `protobuf:"bytes,6,rep,name=gap_skill_ids,json=gapSkillIds,proto3" json:"gap_skill_ids,omitempty"`
-	CvPassages    []*CvPassage           `protobuf:"bytes,7,rep,name=cv_passages,json=cvPassages,proto3" json:"cv_passages,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	CvId        string                 `protobuf:"bytes,1,opt,name=cv_id,json=cvId,proto3" json:"cv_id,omitempty"`
+	JdId        string                 `protobuf:"bytes,2,opt,name=jd_id,json=jdId,proto3" json:"jd_id,omitempty"`
+	TargetLevel SkillLevel             `protobuf:"varint,3,opt,name=target_level,json=targetLevel,proto3,enum=common.SkillLevel" json:"target_level,omitempty"`
+	CvSkillIds  []string               `protobuf:"bytes,4,rep,name=cv_skill_ids,json=cvSkillIds,proto3" json:"cv_skill_ids,omitempty"`
+	JdSkills    []*JdSkill             `protobuf:"bytes,5,rep,name=jd_skills,json=jdSkills,proto3" json:"jd_skills,omitempty"`
+	GapSkillIds []string               `protobuf:"bytes,6,rep,name=gap_skill_ids,json=gapSkillIds,proto3" json:"gap_skill_ids,omitempty"`
+	CvPassages  []*CvPassage           `protobuf:"bytes,7,rep,name=cv_passages,json=cvPassages,proto3" json:"cv_passages,omitempty"`
+	// jd_title and jd_text let AI choose questions that fit the job's duties. jd_text has contact
+	// data removed and may be shortened; both are empty when the job has no text.
+	JdTitle       string `protobuf:"bytes,8,opt,name=jd_title,json=jdTitle,proto3" json:"jd_title,omitempty"`
+	JdText        string `protobuf:"bytes,9,opt,name=jd_text,json=jdText,proto3" json:"jd_text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1170,6 +1174,20 @@ func (x *CandidateProfile) GetCvPassages() []*CvPassage {
 	return nil
 }
 
+func (x *CandidateProfile) GetJdTitle() string {
+	if x != nil {
+		return x.JdTitle
+	}
+	return ""
+}
+
+func (x *CandidateProfile) GetJdText() string {
+	if x != nil {
+		return x.JdText
+	}
+	return ""
+}
+
 var File_common_common_proto protoreflect.FileDescriptor
 
 const file_common_common_proto_rawDesc = "" +
@@ -1235,7 +1253,7 @@ const file_common_common_proto_rawDesc = "" +
 	"\aJdSkill\x12\x19\n" +
 	"\bskill_id\x18\x01 \x01(\tR\askillId\x129\n" +
 	"\x0erequired_level\x18\x02 \x01(\x0e2\x12.common.SkillLevelR\rrequiredLevel\x12\x16\n" +
-	"\x06weight\x18\x03 \x01(\x01R\x06weight\"\x9b\x02\n" +
+	"\x06weight\x18\x03 \x01(\x01R\x06weight\"\xcf\x02\n" +
 	"\x10CandidateProfile\x12\x13\n" +
 	"\x05cv_id\x18\x01 \x01(\tR\x04cvId\x12\x13\n" +
 	"\x05jd_id\x18\x02 \x01(\tR\x04jdId\x125\n" +
@@ -1245,7 +1263,9 @@ const file_common_common_proto_rawDesc = "" +
 	"\tjd_skills\x18\x05 \x03(\v2\x0f.common.JdSkillR\bjdSkills\x12\"\n" +
 	"\rgap_skill_ids\x18\x06 \x03(\tR\vgapSkillIds\x122\n" +
 	"\vcv_passages\x18\a \x03(\v2\x11.common.CvPassageR\n" +
-	"cvPassages*R\n" +
+	"cvPassages\x12\x19\n" +
+	"\bjd_title\x18\b \x01(\tR\ajdTitle\x12\x17\n" +
+	"\ajd_text\x18\t \x01(\tR\x06jdText*R\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eROLE_CANDIDATE\x10\x01\x12\x0e\n" +
