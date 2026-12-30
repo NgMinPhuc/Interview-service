@@ -64,6 +64,8 @@ func (c *Client) GetProfile(ctx context.Context, cvID, jdID string) (domain.Cand
 		JDSkills:    jdSkills,
 		GapSkillIDs: p.GetGapSkillIds(),
 		CVPassages:  passages,
+		JDTitle:     p.GetJdTitle(),
+		JDText:      p.GetJdText(),
 	}, nil
 }
 

@@ -1350,6 +1350,103 @@ func (x *SuggestImprovementsResponse) GetIsFinal() bool {
 	return false
 }
 
+type ListSuggestionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CvId          string                 `protobuf:"bytes,1,opt,name=cv_id,json=cvId,proto3" json:"cv_id,omitempty"`
+	JdId          string                 `protobuf:"bytes,2,opt,name=jd_id,json=jdId,proto3" json:"jd_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSuggestionsRequest) Reset() {
+	*x = ListSuggestionsRequest{}
+	mi := &file_cv_cv_service_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSuggestionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSuggestionsRequest) ProtoMessage() {}
+
+func (x *ListSuggestionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cv_cv_service_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSuggestionsRequest.ProtoReflect.Descriptor instead.
+func (*ListSuggestionsRequest) Descriptor() ([]byte, []int) {
+	return file_cv_cv_service_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ListSuggestionsRequest) GetCvId() string {
+	if x != nil {
+		return x.CvId
+	}
+	return ""
+}
+
+func (x *ListSuggestionsRequest) GetJdId() string {
+	if x != nil {
+		return x.JdId
+	}
+	return ""
+}
+
+type ListSuggestionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty when no run has finished for this CV and JD.
+	Suggestions   []*CvSuggestion `protobuf:"bytes,1,rep,name=suggestions,proto3" json:"suggestions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSuggestionsResponse) Reset() {
+	*x = ListSuggestionsResponse{}
+	mi := &file_cv_cv_service_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSuggestionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSuggestionsResponse) ProtoMessage() {}
+
+func (x *ListSuggestionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cv_cv_service_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSuggestionsResponse.ProtoReflect.Descriptor instead.
+func (*ListSuggestionsResponse) Descriptor() ([]byte, []int) {
+	return file_cv_cv_service_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListSuggestionsResponse) GetSuggestions() []*CvSuggestion {
+	if x != nil {
+		return x.Suggestions
+	}
+	return nil
+}
+
 type DeleteCvRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CvId          string                 `protobuf:"bytes,1,opt,name=cv_id,json=cvId,proto3" json:"cv_id,omitempty"`
@@ -1359,7 +1456,7 @@ type DeleteCvRequest struct {
 
 func (x *DeleteCvRequest) Reset() {
 	*x = DeleteCvRequest{}
-	mi := &file_cv_cv_service_proto_msgTypes[18]
+	mi := &file_cv_cv_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1371,7 +1468,7 @@ func (x *DeleteCvRequest) String() string {
 func (*DeleteCvRequest) ProtoMessage() {}
 
 func (x *DeleteCvRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cv_cv_service_proto_msgTypes[18]
+	mi := &file_cv_cv_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1384,7 +1481,7 @@ func (x *DeleteCvRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCvRequest.ProtoReflect.Descriptor instead.
 func (*DeleteCvRequest) Descriptor() ([]byte, []int) {
-	return file_cv_cv_service_proto_rawDescGZIP(), []int{18}
+	return file_cv_cv_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DeleteCvRequest) GetCvId() string {
@@ -1403,7 +1500,7 @@ type DeleteCvResponse struct {
 
 func (x *DeleteCvResponse) Reset() {
 	*x = DeleteCvResponse{}
-	mi := &file_cv_cv_service_proto_msgTypes[19]
+	mi := &file_cv_cv_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1415,7 +1512,7 @@ func (x *DeleteCvResponse) String() string {
 func (*DeleteCvResponse) ProtoMessage() {}
 
 func (x *DeleteCvResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cv_cv_service_proto_msgTypes[19]
+	mi := &file_cv_cv_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1428,7 +1525,7 @@ func (x *DeleteCvResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCvResponse.ProtoReflect.Descriptor instead.
 func (*DeleteCvResponse) Descriptor() ([]byte, []int) {
-	return file_cv_cv_service_proto_rawDescGZIP(), []int{19}
+	return file_cv_cv_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DeleteCvResponse) GetDeleted() bool {
@@ -1447,7 +1544,7 @@ type PurgeUserRequest struct {
 
 func (x *PurgeUserRequest) Reset() {
 	*x = PurgeUserRequest{}
-	mi := &file_cv_cv_service_proto_msgTypes[20]
+	mi := &file_cv_cv_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1459,7 +1556,7 @@ func (x *PurgeUserRequest) String() string {
 func (*PurgeUserRequest) ProtoMessage() {}
 
 func (x *PurgeUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cv_cv_service_proto_msgTypes[20]
+	mi := &file_cv_cv_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1472,7 +1569,7 @@ func (x *PurgeUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeUserRequest.ProtoReflect.Descriptor instead.
 func (*PurgeUserRequest) Descriptor() ([]byte, []int) {
-	return file_cv_cv_service_proto_rawDescGZIP(), []int{20}
+	return file_cv_cv_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PurgeUserRequest) GetUserId() string {
@@ -1493,7 +1590,7 @@ type PurgeUserResponse struct {
 
 func (x *PurgeUserResponse) Reset() {
 	*x = PurgeUserResponse{}
-	mi := &file_cv_cv_service_proto_msgTypes[21]
+	mi := &file_cv_cv_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1505,7 +1602,7 @@ func (x *PurgeUserResponse) String() string {
 func (*PurgeUserResponse) ProtoMessage() {}
 
 func (x *PurgeUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cv_cv_service_proto_msgTypes[21]
+	mi := &file_cv_cv_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1518,7 +1615,7 @@ func (x *PurgeUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeUserResponse.ProtoReflect.Descriptor instead.
 func (*PurgeUserResponse) Descriptor() ([]byte, []int) {
-	return file_cv_cv_service_proto_rawDescGZIP(), []int{21}
+	return file_cv_cv_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *PurgeUserResponse) GetDeletedCvs() uint32 {
@@ -1632,7 +1729,12 @@ const file_cv_cv_service_proto_rawDesc = "" +
 	"\n" +
 	"suggestion\x18\x02 \x01(\v2\x10.cv.CvSuggestionR\n" +
 	"suggestion\x12\x19\n" +
-	"\bis_final\x18\x03 \x01(\bR\aisFinal\"&\n" +
+	"\bis_final\x18\x03 \x01(\bR\aisFinal\"B\n" +
+	"\x16ListSuggestionsRequest\x12\x13\n" +
+	"\x05cv_id\x18\x01 \x01(\tR\x04cvId\x12\x13\n" +
+	"\x05jd_id\x18\x02 \x01(\tR\x04jdId\"M\n" +
+	"\x17ListSuggestionsResponse\x122\n" +
+	"\vsuggestions\x18\x01 \x03(\v2\x10.cv.CvSuggestionR\vsuggestions\"&\n" +
 	"\x0fDeleteCvRequest\x12\x13\n" +
 	"\x05cv_id\x18\x01 \x01(\tR\x04cvId\",\n" +
 	"\x10DeleteCvResponse\x12\x18\n" +
@@ -1665,7 +1767,7 @@ const file_cv_cv_service_proto_rawDesc = "" +
 	"\x1cSUGGESTION_STAGE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dSUGGESTION_STAGE_GAP_ANALYSIS\x10\x01\x12\x1f\n" +
 	"\x1bSUGGESTION_STAGE_SUGGESTION\x10\x02\x12\x1e\n" +
-	"\x1aSUGGESTION_STAGE_COMPLETED\x10\x032\xc1\x04\n" +
+	"\x1aSUGGESTION_STAGE_COMPLETED\x10\x032\x8d\x05\n" +
 	"\tCvService\x125\n" +
 	"\bUploadCv\x12\x13.cv.UploadCvRequest\x1a\x14.cv.UploadCvResponse\x122\n" +
 	"\aListCvs\x12\x12.cv.ListCvsRequest\x1a\x13.cv.ListCvsResponse\x125\n" +
@@ -1674,7 +1776,8 @@ const file_cv_cv_service_proto_rawDesc = "" +
 	"\n" +
 	"GetProfile\x12\x15.cv.GetProfileRequest\x1a\x16.cv.GetProfileResponse\x12V\n" +
 	"\x13PushSessionEvidence\x12\x1e.cv.PushSessionEvidenceRequest\x1a\x1f.cv.PushSessionEvidenceResponse\x12X\n" +
-	"\x13SuggestImprovements\x12\x1e.cv.SuggestImprovementsRequest\x1a\x1f.cv.SuggestImprovementsResponse0\x01\x125\n" +
+	"\x13SuggestImprovements\x12\x1e.cv.SuggestImprovementsRequest\x1a\x1f.cv.SuggestImprovementsResponse0\x01\x12J\n" +
+	"\x0fListSuggestions\x12\x1a.cv.ListSuggestionsRequest\x1a\x1b.cv.ListSuggestionsResponse\x125\n" +
 	"\bDeleteCv\x12\x13.cv.DeleteCvRequest\x1a\x14.cv.DeleteCvResponse\x128\n" +
 	"\tPurgeUser\x12\x14.cv.PurgeUserRequest\x1a\x15.cv.PurgeUserResponseBu\n" +
 	"\x06com.cvB\x0eCvServiceProtoP\x01Z3github.com/NgMinPhuc/Interview-service/gen/proto/cv\xa2\x02\x03CXX\xaa\x02\x02Cv\xca\x02\x02Cv\xe2\x02\x0eCv\\GPBMetadata\xea\x02\x02Cvb\x06proto3"
@@ -1692,7 +1795,7 @@ func file_cv_cv_service_proto_rawDescGZIP() []byte {
 }
 
 var file_cv_cv_service_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_cv_cv_service_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_cv_cv_service_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_cv_cv_service_proto_goTypes = []any{
 	(CvFileFormat)(0),                   // 0: cv.CvFileFormat
 	(SuggestionKind)(0),                 // 1: cv.SuggestionKind
@@ -1716,74 +1819,79 @@ var file_cv_cv_service_proto_goTypes = []any{
 	(*SuggestImprovementsRequest)(nil),  // 19: cv.SuggestImprovementsRequest
 	(*CvSuggestion)(nil),                // 20: cv.CvSuggestion
 	(*SuggestImprovementsResponse)(nil), // 21: cv.SuggestImprovementsResponse
-	(*DeleteCvRequest)(nil),             // 22: cv.DeleteCvRequest
-	(*DeleteCvResponse)(nil),            // 23: cv.DeleteCvResponse
-	(*PurgeUserRequest)(nil),            // 24: cv.PurgeUserRequest
-	(*PurgeUserResponse)(nil),           // 25: cv.PurgeUserResponse
-	(common.CvPassageType)(0),           // 26: common.CvPassageType
-	(*common.SkillRef)(nil),             // 27: common.SkillRef
-	(*timestamppb.Timestamp)(nil),       // 28: google.protobuf.Timestamp
-	(common.SkillLevel)(0),              // 29: common.SkillLevel
-	(*common.JdSkill)(nil),              // 30: common.JdSkill
-	(*common.PageRequest)(nil),          // 31: common.PageRequest
-	(*common.PageResponse)(nil),         // 32: common.PageResponse
-	(*common.CandidateProfile)(nil),     // 33: common.CandidateProfile
-	(*common.NuggetEvidence)(nil),       // 34: common.NuggetEvidence
-	(*common.ChunkRef)(nil),             // 35: common.ChunkRef
+	(*ListSuggestionsRequest)(nil),      // 22: cv.ListSuggestionsRequest
+	(*ListSuggestionsResponse)(nil),     // 23: cv.ListSuggestionsResponse
+	(*DeleteCvRequest)(nil),             // 24: cv.DeleteCvRequest
+	(*DeleteCvResponse)(nil),            // 25: cv.DeleteCvResponse
+	(*PurgeUserRequest)(nil),            // 26: cv.PurgeUserRequest
+	(*PurgeUserResponse)(nil),           // 27: cv.PurgeUserResponse
+	(common.CvPassageType)(0),           // 28: common.CvPassageType
+	(*common.SkillRef)(nil),             // 29: common.SkillRef
+	(*timestamppb.Timestamp)(nil),       // 30: google.protobuf.Timestamp
+	(common.SkillLevel)(0),              // 31: common.SkillLevel
+	(*common.JdSkill)(nil),              // 32: common.JdSkill
+	(*common.PageRequest)(nil),          // 33: common.PageRequest
+	(*common.PageResponse)(nil),         // 34: common.PageResponse
+	(*common.CandidateProfile)(nil),     // 35: common.CandidateProfile
+	(*common.NuggetEvidence)(nil),       // 36: common.NuggetEvidence
+	(*common.ChunkRef)(nil),             // 37: common.ChunkRef
 }
 var file_cv_cv_service_proto_depIdxs = []int32{
-	26, // 0: cv.CvPassagePreview.type:type_name -> common.CvPassageType
+	28, // 0: cv.CvPassagePreview.type:type_name -> common.CvPassageType
 	0,  // 1: cv.CvSummary.format:type_name -> cv.CvFileFormat
-	27, // 2: cv.CvSummary.extracted_skills:type_name -> common.SkillRef
-	28, // 3: cv.CvSummary.created_at:type_name -> google.protobuf.Timestamp
-	29, // 4: cv.JdSummary.target_level:type_name -> common.SkillLevel
-	30, // 5: cv.JdSummary.extracted_skills:type_name -> common.JdSkill
-	28, // 6: cv.JdSummary.created_at:type_name -> google.protobuf.Timestamp
+	29, // 2: cv.CvSummary.extracted_skills:type_name -> common.SkillRef
+	30, // 3: cv.CvSummary.created_at:type_name -> google.protobuf.Timestamp
+	31, // 4: cv.JdSummary.target_level:type_name -> common.SkillLevel
+	32, // 5: cv.JdSummary.extracted_skills:type_name -> common.JdSkill
+	30, // 6: cv.JdSummary.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 7: cv.UploadCvRequest.format:type_name -> cv.CvFileFormat
-	27, // 8: cv.UploadCvResponse.extracted_skills:type_name -> common.SkillRef
+	29, // 8: cv.UploadCvResponse.extracted_skills:type_name -> common.SkillRef
 	4,  // 9: cv.UploadCvResponse.passages:type_name -> cv.CvPassagePreview
-	28, // 10: cv.UploadCvResponse.created_at:type_name -> google.protobuf.Timestamp
-	31, // 11: cv.ListCvsRequest.page:type_name -> common.PageRequest
+	30, // 10: cv.UploadCvResponse.created_at:type_name -> google.protobuf.Timestamp
+	33, // 11: cv.ListCvsRequest.page:type_name -> common.PageRequest
 	5,  // 12: cv.ListCvsResponse.cvs:type_name -> cv.CvSummary
-	32, // 13: cv.ListCvsResponse.page:type_name -> common.PageResponse
-	29, // 14: cv.CreateJdRequest.target_level:type_name -> common.SkillLevel
-	29, // 15: cv.CreateJdResponse.target_level:type_name -> common.SkillLevel
-	30, // 16: cv.CreateJdResponse.extracted_skills:type_name -> common.JdSkill
-	28, // 17: cv.CreateJdResponse.created_at:type_name -> google.protobuf.Timestamp
-	31, // 18: cv.ListJdsRequest.page:type_name -> common.PageRequest
+	34, // 13: cv.ListCvsResponse.page:type_name -> common.PageResponse
+	31, // 14: cv.CreateJdRequest.target_level:type_name -> common.SkillLevel
+	31, // 15: cv.CreateJdResponse.target_level:type_name -> common.SkillLevel
+	32, // 16: cv.CreateJdResponse.extracted_skills:type_name -> common.JdSkill
+	30, // 17: cv.CreateJdResponse.created_at:type_name -> google.protobuf.Timestamp
+	33, // 18: cv.ListJdsRequest.page:type_name -> common.PageRequest
 	6,  // 19: cv.ListJdsResponse.jds:type_name -> cv.JdSummary
-	32, // 20: cv.ListJdsResponse.page:type_name -> common.PageResponse
-	33, // 21: cv.GetProfileResponse.profile:type_name -> common.CandidateProfile
-	34, // 22: cv.PushSessionEvidenceRequest.evidences:type_name -> common.NuggetEvidence
+	34, // 20: cv.ListJdsResponse.page:type_name -> common.PageResponse
+	35, // 21: cv.GetProfileResponse.profile:type_name -> common.CandidateProfile
+	36, // 22: cv.PushSessionEvidenceRequest.evidences:type_name -> common.NuggetEvidence
 	1,  // 23: cv.CvSuggestion.kind:type_name -> cv.SuggestionKind
-	26, // 24: cv.CvSuggestion.section:type_name -> common.CvPassageType
-	35, // 25: cv.CvSuggestion.study_materials:type_name -> common.ChunkRef
+	28, // 24: cv.CvSuggestion.section:type_name -> common.CvPassageType
+	37, // 25: cv.CvSuggestion.study_materials:type_name -> common.ChunkRef
 	2,  // 26: cv.CvSuggestion.guard_status:type_name -> cv.SuggestionGuardStatus
 	3,  // 27: cv.SuggestImprovementsResponse.stage:type_name -> cv.SuggestionStage
 	20, // 28: cv.SuggestImprovementsResponse.suggestion:type_name -> cv.CvSuggestion
-	7,  // 29: cv.CvService.UploadCv:input_type -> cv.UploadCvRequest
-	9,  // 30: cv.CvService.ListCvs:input_type -> cv.ListCvsRequest
-	11, // 31: cv.CvService.CreateJd:input_type -> cv.CreateJdRequest
-	13, // 32: cv.CvService.ListJds:input_type -> cv.ListJdsRequest
-	15, // 33: cv.CvService.GetProfile:input_type -> cv.GetProfileRequest
-	17, // 34: cv.CvService.PushSessionEvidence:input_type -> cv.PushSessionEvidenceRequest
-	19, // 35: cv.CvService.SuggestImprovements:input_type -> cv.SuggestImprovementsRequest
-	22, // 36: cv.CvService.DeleteCv:input_type -> cv.DeleteCvRequest
-	24, // 37: cv.CvService.PurgeUser:input_type -> cv.PurgeUserRequest
-	8,  // 38: cv.CvService.UploadCv:output_type -> cv.UploadCvResponse
-	10, // 39: cv.CvService.ListCvs:output_type -> cv.ListCvsResponse
-	12, // 40: cv.CvService.CreateJd:output_type -> cv.CreateJdResponse
-	14, // 41: cv.CvService.ListJds:output_type -> cv.ListJdsResponse
-	16, // 42: cv.CvService.GetProfile:output_type -> cv.GetProfileResponse
-	18, // 43: cv.CvService.PushSessionEvidence:output_type -> cv.PushSessionEvidenceResponse
-	21, // 44: cv.CvService.SuggestImprovements:output_type -> cv.SuggestImprovementsResponse
-	23, // 45: cv.CvService.DeleteCv:output_type -> cv.DeleteCvResponse
-	25, // 46: cv.CvService.PurgeUser:output_type -> cv.PurgeUserResponse
-	38, // [38:47] is the sub-list for method output_type
-	29, // [29:38] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	20, // 29: cv.ListSuggestionsResponse.suggestions:type_name -> cv.CvSuggestion
+	7,  // 30: cv.CvService.UploadCv:input_type -> cv.UploadCvRequest
+	9,  // 31: cv.CvService.ListCvs:input_type -> cv.ListCvsRequest
+	11, // 32: cv.CvService.CreateJd:input_type -> cv.CreateJdRequest
+	13, // 33: cv.CvService.ListJds:input_type -> cv.ListJdsRequest
+	15, // 34: cv.CvService.GetProfile:input_type -> cv.GetProfileRequest
+	17, // 35: cv.CvService.PushSessionEvidence:input_type -> cv.PushSessionEvidenceRequest
+	19, // 36: cv.CvService.SuggestImprovements:input_type -> cv.SuggestImprovementsRequest
+	22, // 37: cv.CvService.ListSuggestions:input_type -> cv.ListSuggestionsRequest
+	24, // 38: cv.CvService.DeleteCv:input_type -> cv.DeleteCvRequest
+	26, // 39: cv.CvService.PurgeUser:input_type -> cv.PurgeUserRequest
+	8,  // 40: cv.CvService.UploadCv:output_type -> cv.UploadCvResponse
+	10, // 41: cv.CvService.ListCvs:output_type -> cv.ListCvsResponse
+	12, // 42: cv.CvService.CreateJd:output_type -> cv.CreateJdResponse
+	14, // 43: cv.CvService.ListJds:output_type -> cv.ListJdsResponse
+	16, // 44: cv.CvService.GetProfile:output_type -> cv.GetProfileResponse
+	18, // 45: cv.CvService.PushSessionEvidence:output_type -> cv.PushSessionEvidenceResponse
+	21, // 46: cv.CvService.SuggestImprovements:output_type -> cv.SuggestImprovementsResponse
+	23, // 47: cv.CvService.ListSuggestions:output_type -> cv.ListSuggestionsResponse
+	25, // 48: cv.CvService.DeleteCv:output_type -> cv.DeleteCvResponse
+	27, // 49: cv.CvService.PurgeUser:output_type -> cv.PurgeUserResponse
+	40, // [40:50] is the sub-list for method output_type
+	30, // [30:40] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_cv_cv_service_proto_init() }
@@ -1797,7 +1905,7 @@ func file_cv_cv_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cv_cv_service_proto_rawDesc), len(file_cv_cv_service_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   22,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

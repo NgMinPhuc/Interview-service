@@ -49,3 +49,10 @@ func TestMapAIErrorInvalidArgumentAndFailedPrecondition(t *testing.T) {
 		t.Fatalf("expected ErrAIFailedPrecondition (not ErrAIFailed), got %v", errPrecond)
 	}
 }
+
+func TestToProtoProfileForwardsJobText(t *testing.T) {
+	got := toProtoProfile(domain.CandidateProfile{JDTitle: "Junior Data Engineer", JDText: "Maintain daily jobs."})
+	if got.GetJdTitle() != "Junior Data Engineer" || got.GetJdText() != "Maintain daily jobs." {
+		t.Fatalf("job text not forwarded: %q %q", got.GetJdTitle(), got.GetJdText())
+	}
+}

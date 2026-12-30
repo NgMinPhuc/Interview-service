@@ -26,6 +26,7 @@ const (
 	CvService_GetProfile_FullMethodName          = "/cv.CvService/GetProfile"
 	CvService_PushSessionEvidence_FullMethodName = "/cv.CvService/PushSessionEvidence"
 	CvService_SuggestImprovements_FullMethodName = "/cv.CvService/SuggestImprovements"
+	CvService_ListSuggestions_FullMethodName     = "/cv.CvService/ListSuggestions"
 	CvService_DeleteCv_FullMethodName            = "/cv.CvService/DeleteCv"
 	CvService_PurgeUser_FullMethodName           = "/cv.CvService/PurgeUser"
 )
@@ -53,6 +54,9 @@ type CvServiceClient interface {
 	// SuggestImprovements streams grounded CV rewrite and study suggestions
 	// verified by code and output guards against hallucination.
 	SuggestImprovements(ctx context.Context, in *SuggestImprovementsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SuggestImprovementsResponse], error)
+	// ListSuggestions returns the suggestions of the last finished SuggestImprovements run
+	// for a CV and JD. It reads stored results and never calls an LLM.
+	ListSuggestions(ctx context.Context, in *ListSuggestionsRequest, opts ...grpc.CallOption) (*ListSuggestionsResponse, error)
 	// DeleteCv permanently deletes a user's CV and its derived passages and suggestions (NFR5).
 	DeleteCv(ctx context.Context, in *DeleteCvRequest, opts ...grpc.CallOption) (*DeleteCvResponse, error)
 	// PurgeUser permanently deletes all CV-service data belonging to a user (NFR5).
@@ -146,6 +150,16 @@ func (c *cvServiceClient) SuggestImprovements(ctx context.Context, in *SuggestIm
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type CvService_SuggestImprovementsClient = grpc.ServerStreamingClient[SuggestImprovementsResponse]
 
+func (c *cvServiceClient) ListSuggestions(ctx context.Context, in *ListSuggestionsRequest, opts ...grpc.CallOption) (*ListSuggestionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSuggestionsResponse)
+	err := c.cc.Invoke(ctx, CvService_ListSuggestions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *cvServiceClient) DeleteCv(ctx context.Context, in *DeleteCvRequest, opts ...grpc.CallOption) (*DeleteCvResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteCvResponse)
@@ -189,6 +203,9 @@ type CvServiceServer interface {
 	// SuggestImprovements streams grounded CV rewrite and study suggestions
 	// verified by code and output guards against hallucination.
 	SuggestImprovements(*SuggestImprovementsRequest, grpc.ServerStreamingServer[SuggestImprovementsResponse]) error
+	// ListSuggestions returns the suggestions of the last finished SuggestImprovements run
+	// for a CV and JD. It reads stored results and never calls an LLM.
+	ListSuggestions(context.Context, *ListSuggestionsRequest) (*ListSuggestionsResponse, error)
 	// DeleteCv permanently deletes a user's CV and its derived passages and suggestions (NFR5).
 	DeleteCv(context.Context, *DeleteCvRequest) (*DeleteCvResponse, error)
 	// PurgeUser permanently deletes all CV-service data belonging to a user (NFR5).
@@ -223,6 +240,9 @@ func (UnimplementedCvServiceServer) PushSessionEvidence(context.Context, *PushSe
 }
 func (UnimplementedCvServiceServer) SuggestImprovements(*SuggestImprovementsRequest, grpc.ServerStreamingServer[SuggestImprovementsResponse]) error {
 	return status.Errorf(codes.Unimplemented, "method SuggestImprovements not implemented")
+}
+func (UnimplementedCvServiceServer) ListSuggestions(context.Context, *ListSuggestionsRequest) (*ListSuggestionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListSuggestions not implemented")
 }
 func (UnimplementedCvServiceServer) DeleteCv(context.Context, *DeleteCvRequest) (*DeleteCvResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DeleteCv not implemented")
@@ -370,6 +390,24 @@ func _CvService_SuggestImprovements_Handler(srv interface{}, stream grpc.ServerS
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type CvService_SuggestImprovementsServer = grpc.ServerStreamingServer[SuggestImprovementsResponse]
 
+func _CvService_ListSuggestions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSuggestionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CvServiceServer).ListSuggestions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CvService_ListSuggestions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CvServiceServer).ListSuggestions(ctx, req.(*ListSuggestionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _CvService_DeleteCv_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteCvRequest)
 	if err := dec(in); err != nil {
@@ -436,6 +474,10 @@ var CvService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PushSessionEvidence",
 			Handler:    _CvService_PushSessionEvidence_Handler,
+		},
+		{
+			MethodName: "ListSuggestions",
+			Handler:    _CvService_ListSuggestions_Handler,
 		},
 		{
 			MethodName: "DeleteCv",
